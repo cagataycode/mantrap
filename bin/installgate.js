@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { before, after, runScan } from '../src/guard.js';
 import { backend } from '../src/jev.js';
@@ -56,6 +56,15 @@ async function scan() {
 const settingsFile = () => flags.has('--user') ? join(homedir(), '.claude', 'settings.json') : join(process.cwd(), '.claude', 'settings.local.json');
 const ours = (h) => h.args?.includes('hook-run') && h.args.some((a) => String(a).endsWith('installgate.js'));
 
+// Prefer the link on PATH, such as /opt/homebrew/bin/node: the real path changes when Node is upgraded.
+function nodePath() {
+  const real = realpathSync(process.execPath);
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    try { if (dir.startsWith('/') && realpathSync(join(dir, 'node')) === real) return join(dir, 'node'); } catch { /* not here */ }
+  }
+  return process.execPath;
+}
+
 function setHook(on) {
   const file = settingsFile();
   let s = {};
@@ -68,7 +77,7 @@ function setHook(on) {
     s.hooks[ev] = (s.hooks[ev] ?? []).map((g) => ({ ...g, hooks: (g.hooks ?? []).filter((h) => !ours(h)) })).filter((g) => g.hooks.length);
     if (on) {
       s.hooks[ev].push({ matcher: ev === 'PreToolUse' ? 'Bash|Monitor|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|WebFetch|mcp__.*' : 'Bash|Read|WebFetch|WebSearch|Grep|mcp__.*',
-        hooks: [{ type: 'command', command: process.execPath, args: [self, 'hook-run'], timeout: 120, ...(ev === 'PreToolUse' ? { onFailure: 'block' } : {}) }] });
+        hooks: [{ type: 'command', command: nodePath(), args: [self, 'hook-run'], timeout: 120, ...(ev === 'PreToolUse' ? { onFailure: 'block' } : {}) }] });
     }
     if (!s.hooks[ev].length) delete s.hooks[ev];
   }
