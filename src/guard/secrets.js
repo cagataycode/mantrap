@@ -4,14 +4,15 @@ import { findSecrets, redact } from '../shared/text.js';
 // Files a project keeps its secrets in. Templates such as .env.example are fine to read.
 export const SECRET_FILE = /(?:^|[\/\\:])(?:\.env(?:rc|\*)?|\.env\.(?!(?:example|sample|template|dist|defaults?|schema|test|ci)\b)[\w.*-]+|\.?secrets?\.(?:ya?ml|json|toml|env|ini)|credentials(?:\.(?:json|csv|ya?ml))?|service[-_]?account[\w-]*\.json|[\w.-]*(?:key|priv)[\w.-]*\.pem|(?:private|server|tls|ssl)[\w.-]*\.key)$/i;
 
-const NAME = String.raw`[\w-]*(?:secret|token|passw(?:or)?d|passwd|pwd|_pass|api[_-]?key|(?:access|private|signing|admin|auth|encryption)[_-]?key|credential|authorization|service[_-]auth|cookie)[\w-]*`;
-const VALUE = String.raw`(?<value>[^\s"'${'`'},;<>(){}\[\]\\]{10,})`;
+// Lengths are limited so that a huge or hostile text can't stall the guard.
+const NAME = String.raw`(?<![\w-]{40})[\w-]{0,40}?(?:secret|token|passw(?:or)?d|passwd|pwd|_pass|api[_-]?key|(?:access|private|signing|admin|auth|encryption)[_-]?key|credential|authorization|service[_-]auth|cookie)[\w-]{0,40}`;
+const VALUE = String.raw`(?<value>[^\s"'${'`'},;<>(){}\[\]\\]{10,500})`;
 const LIKELY = [
-  new RegExp(String.raw`(?<name>${NAME})\\?["']?\s*(?::=|=>|[:=])\s*[brf]?\\?["'${'`'}]?(?:(?:Bearer|Basic|Token)\s+)?${VALUE}`, 'gi'),
-  new RegExp(String.raw`name:\s*["']?(?<name>${NAME})["']?\s+value:\s*["']?${VALUE}`, 'gi'), // Kubernetes
-  new RegExp(String.raw`\bpassword\s+'${VALUE}`, 'gi'), // SQL
-  new RegExp(String.raw`(?:\s-u|--user)[=\s]*["']?[\w.@-]+:${VALUE}`, 'g'), // curl
-  /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@\/"']*:(?<value>[^\s@\/"']{8,})@(?!localhost\b|127\.0\.0\.1)/gi, // user:password@host
+  new RegExp(String.raw`(?<name>${NAME})\\?["']?\s{0,20}(?::=|=>|[:=])\s{0,20}[brf]?\\?["'${'`'}]?(?:(?:Bearer|Basic|Token)\s+)?${VALUE}`, 'gi'),
+  new RegExp(String.raw`name:\s{0,20}["']?(?<name>${NAME})["']?\s{1,80}value:\s{0,20}["']?${VALUE}`, 'gi'), // Kubernetes
+  new RegExp(String.raw`\bpassword\s{1,20}'${VALUE}`, 'gi'), // SQL
+  new RegExp(String.raw`(?:\s-u|--user)[=\s]{0,5}["']?[\w.@-]{1,80}:${VALUE}`, 'g'), // curl
+  /\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s:@\/"']{0,80}:(?<value>[^\s@\/"']{8,200})@(?!localhost\b|127\.0\.0\.1)/gi, // user:password@host
 ];
 const NOT_A_SECRET_NAME = /(?:[_-]?(?:id|name|path|file|url|uri|type|version|length|count|limit|expiry|ttl|field|header|regex|pattern|arn)|Id|Name|Path|File|Url|Type)$/;
 const PLACEHOLDER = /example|placeholder|your|change|dummy|fake|test|mock|sample|fixture|redacted|removed|insert|replace|xxx|\*\*|\.\.\.|…|^\$|\$\{|\$\(|^%|process\.env|os\.environ/i;

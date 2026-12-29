@@ -109,3 +109,10 @@ test('secrets in unknown formats are found, placeholders are not', async () => {
   assert.equal((await read('/a/.env.example')).decision, null);
   assert.equal((await read('/a/src/secrets.js')).decision, null);
 });
+
+test('a huge text cannot stall the secret check', async () => {
+  const { redactAll } = await import('../src/guard/secrets.js');
+  const start = performance.now();
+  for (const s of ['a'.repeat(3e5), 'token'.repeat(6e4), 'a://'.repeat(7e4), `password=${' '.repeat(3e5)}`]) redactAll(s);
+  assert.ok(performance.now() - start < 3000);
+});
