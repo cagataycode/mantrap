@@ -9,13 +9,14 @@ export function ruleVerdict(findings) {
   return new Set(findings.filter((f) => f.level === 'medium').map((f) => f.id)).size >= 2 ? 'review' : 'ok';
 }
 
-// Starting points, not measured values.
-export const JEV_CUTOFFS = { raise: 0.5, block: 0.9, clear: 0.05 };
+// Chosen on the tuning set in eval/, for jev-1.14.0. Set them again when the model changes.
+// Dependencies use a higher bar, because one install can bring in hundreds of them.
+export const JEV_CUTOFFS = { raise: 0.4, raiseDependency: 0.7, block: 0.9, clear: 0.05 };
 
-export function withJev(verdict, findings, malicious, cut = JEV_CUTOFFS) {
+export function withJev(verdict, findings, malicious, direct = true, cut = JEV_CUTOFFS) {
   if (typeof malicious !== 'number') return verdict;
   if (malicious >= cut.block && verdict === 'review') return 'block';
-  if (malicious >= cut.raise) return worst(verdict, 'review');
+  if (malicious >= (direct ? cut.raise : cut.raiseDependency)) return worst(verdict, 'review');
   if (malicious <= cut.clear && verdict === 'review' && !findings.some((f) => f.level === 'high')) return 'ok';
   return verdict;
 }

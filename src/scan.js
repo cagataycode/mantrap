@@ -1,25 +1,32 @@
 import { fetchPackage, resolveTree, packument, advisories, parseSpec, REGISTRY } from './registry.js';
-import { inspectPackage, inspectHistory } from './signals.js';
+import { inspectPackage, inspectHistory, viewFor, jevState } from './signals.js';
 import { ruleVerdict, withJev, worst } from './verdict.js';
-import { ask, backend, PACKAGE_QUESTIONS } from './jev.js';
+import { ask, backend, jevError, PACKAGE_QUESTIONS } from './jev.js';
 import { readJson, writeJson, record } from './store.js';
 import { createHash } from 'node:crypto';
 
-const RULES = 4; // raise when the rules change, so old cached results are not reused
+const RULES = 6; // raise when the rules change, so old cached results are not reused
 
 async function contents(pkg) {
   const key = createHash('sha256').update(`${RULES}|${pkg.name}|${pkg.version}|${pkg.integrity}`).digest('hex');
   const hit = readJson('cache', `${key}.json`);
   if (hit) return hit;
   const tar = await fetchPackage(pkg);
-  const { findings, manifest, scripts, reached } = inspectPackage(pkg, tar);
-  // What Jev would see: a short, bounded view of the parts that matter.
-  const main = [...reached, manifest.main, 'index.js'].filter((f) => typeof f === 'string').map((f) => f.replace(/^\.\//, ''));
-  const excerpts = {};
-  for (const f of [...new Set(main)].slice(0, 3)) if (tar.files.has(f)) excerpts[f] = tar.files.get(f).subarray(0, 4000).toString('utf8');
-  const result = { findings, view: { description: String(manifest.description ?? '').slice(0, 300), install_scripts: scripts, excerpts } };
+  const r = inspectPackage(pkg, tar);
+  const result = { findings: r.findings, view: { ...viewFor(tar, r), own: r.findings } };
   writeJson(result, 'cache', `${key}.json`);
   return result;
+}
+
+/** Jev's answer for one package, kept so the same version is only sent once per model. */
+async function jevScore(pkg, { own, ...view }) {
+  const key = createHash('sha256').update(`${RULES}|${backend().model}|${pkg.name}|${pkg.version}|${pkg.integrity}`).digest('hex');
+  const hit = readJson('jev', `${key}.json`);
+  if (hit) return hit.malicious;
+  const p = await ask(jevState(pkg, view, own), PACKAGE_QUESTIONS);
+  if (!p) return null;
+  writeJson({ malicious: p.malicious, model: p.model }, 'jev', `${key}.json`);
+  return p.malicious;
 }
 
 /** Does an advisory range cover this version? When the range is too unusual to read, assume that it does. */
@@ -56,10 +63,9 @@ async function scanOne(pkg, { known, jev, alone }) {
     catch { out.findings.push({ level: 'info', id: 'no-history', message: 'publishing history could not be read' }); }
   }
   out.verdict = ruleVerdict(out.findings);
-  if (jev && view && out.verdict !== 'block' && (pkg.direct || out.findings.some((f) => f.level !== 'info'))) {
-    const p = await ask({ package: pkg.name, version: pkg.version, ...view, findings: out.findings.map((f) => `${f.message}${f.excerpt ? `: ${f.excerpt}` : ''}`).slice(0, 15) }, PACKAGE_QUESTIONS);
-    if (p) { out.jev = p.malicious; out.verdict = withJev(out.verdict, out.findings, p.malicious); }
-    else out.jev = null;
+  if (jev && view && Object.keys(view.excerpts).length + Object.keys(view.install_scripts).length) {
+    out.jev = await jevScore(pkg, view);
+    out.verdict = withJev(out.verdict, out.findings, out.jev, pkg.direct);
   }
   return out;
 }
@@ -78,6 +84,8 @@ export async function scanPackages(pkgs, { jev = Boolean(backend()), limit = 150
   }));
   for (const p of report.packages) report.verdict = worst(report.verdict, p.verdict);
   if (report.problems.length) report.verdict = worst(report.verdict, 'review');
+  const silent = report.packages.filter((p) => p.jev === null).length;
+  if (silent) report.note = `Jev did not answer for ${silent} packages (${jevError.last}), so those were checked with fixed rules only.`;
   record(report.packages.flatMap((p) => p.findings.map((f) => ({ source, package: `${p.name}@${p.version}`, verdict: p.verdict, ...f }))));
   return report;
 }

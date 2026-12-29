@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const run = promisify(execFile);
-import { inspectPackage, inspectHistory } from '../src/signals.js';
+import { inspectPackage, inspectHistory, viewFor, jevState } from '../src/signals.js';
 import { ruleVerdict } from '../src/verdict.js';
 import { packument, fetchPackage } from '../src/registry.js';
 
@@ -39,7 +39,7 @@ async function one(item) {
     }
     const r = inspectPackage(pkg, content);
     const findings = [...r.findings, ...history];
-    rows.push({ item: kind === 'mal' ? item.split('/samples/npm/')[1] : `${item}@${pkg.version}`, verdict: ruleVerdict(findings), noHistory: ruleVerdict(r.findings), findings });
+    rows.push({ item: kind === 'mal' ? item.split('/samples/npm/')[1] : `${item}@${pkg.version}`, verdict: ruleVerdict(findings), noHistory: ruleVerdict(r.findings), findings, state: jevState(pkg, viewFor(content, r), r.findings) });
   } catch (e) { rows.push({ item, skip: e.message.slice(0, 200) }); }
 }
 const queue = [...items];

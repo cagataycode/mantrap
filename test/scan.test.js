@@ -63,6 +63,8 @@ test('Jev can raise a verdict but cannot clear strong evidence', () => {
   assert.equal(withJev('ok', [], 0.6), 'review');
   assert.equal(withJev('ok', [], 0.99), 'review');
   assert.equal(withJev('ok', [], null), 'ok');
+  assert.equal(withJev('ok', [], 0.6, false), 'ok');
+  assert.equal(withJev('ok', [], 0.75, false), 'review');
 });
 test('package names and ranges', () => {
   assert.equal(parseSpec('@a/b@^1').name, '@a/b');

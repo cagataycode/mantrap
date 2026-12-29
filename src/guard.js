@@ -9,8 +9,9 @@ import { ask, backend, ACTION_QUESTIONS, CONTENT_QUESTIONS } from './jev.js';
 import { CREDENTIAL_PATHS, EXFIL_HOST, findInjection, findSecrets, redact, visible } from './text.js';
 import { record, saveSession, session } from './store.js';
 
-const JEV_ASK = 0.7;     // starting points, not measured values
-const JEV_FLAG = 0.5;
+// Checked only against the short hand-written list in eval/guard.js.
+const JEV_ASK = 0.7;
+const JEV_FLAG = 0.7;
 const REMEMBER = 60 * 60 * 1000;
 
 export function runScan(job, ms = 95_000) {

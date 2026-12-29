@@ -4,3 +4,9 @@
     node eval/run.js mal  zips.txt  out.json     # one path per line to a zip in Datadog's dataset
 
 The lists used for the README's figures are in `sets/`. Zip paths there start at the dataset's folder.
+
+Then ask Jev, and compare. This needs a key.
+
+    node eval/jev.js out.json out.jev.json
+    node eval/combine.mjs out.jev.json
+    node eval/guard.js

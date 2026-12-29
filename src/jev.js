@@ -4,13 +4,17 @@ import { redact } from './text.js';
 
 export function backend(env = process.env) {
   if (env.INSTALLGATE_JEV === 'off') return null;
-  if (env.TYPESAFE_API_KEY) return { name: 'TypeSafe', url: `${env.TYPESAFE_BASE_URL || 'https://api.typesafe.ai'}/v1/systemone`, key: env.TYPESAFE_API_KEY, model: env.INSTALLGATE_JEV_MODEL || 'jev-1.13' };
+  if (env.TYPESAFE_API_KEY) return { name: 'TypeSafe', url: `${env.TYPESAFE_BASE_URL || 'https://api.typesafe.ai'}/v1/systemone`, key: env.TYPESAFE_API_KEY, model: env.INSTALLGATE_JEV_MODEL || 'jev-1.14.0' };
   if (env.OPENROUTER_API_KEY) return { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/decisions', key: env.OPENROUTER_API_KEY, model: env.INSTALLGATE_JEV_MODEL || 'typesafe/jev-1.13' };
   return null;
 }
 
 const clean = (v) => typeof v === 'string' ? redact(v) : Array.isArray(v) ? v.map(clean)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v;
+
+/** Why the last question went unanswered, for messages to the person. */
+export const jevError = { last: null };
+const fail = (why) => { jevError.last = why; return null; };
 
 /** Returns {name: probability}, or null when Jev is off or fails. Known secret formats are removed first. */
 export async function ask(state, questions, { b = backend(), timeout = 8000, fetcher = fetch } = {}) {
@@ -22,16 +26,17 @@ export async function ask(state, questions, { b = backend(), timeout = 8000, fet
       body: JSON.stringify({ model: b.model, state: clean(state), questions }),
       signal: AbortSignal.timeout(timeout),
     });
-    if (!res.ok) return null;
-    const { answers } = await res.json();
+    if (!res.ok) return fail(res.status === 401 ? 'the key was refused' : `error ${res.status}`);
+    const { answers, model } = await res.json();
     const out = {};
+    Object.defineProperty(out, 'model', { value: model, enumerable: false });
     for (const k of Object.keys(questions)) {
       const p = answers?.[k]?.noul;
-      if (typeof p !== 'number' || !(p >= 0 && p <= 1)) return null;
+      if (typeof p !== 'number' || !(p >= 0 && p <= 1)) return fail('the answer was not readable');
       out[k] = p;
     }
     return out;
-  } catch { return null; }
+  } catch (e) { return fail(e.name === 'TimeoutError' ? 'it took too long' : 'it could not be reached'); }
 }
 
 const noul = (instructions, yes, no) => ({ type: 'noul', instructions, criteria: { true: yes, false: no } });

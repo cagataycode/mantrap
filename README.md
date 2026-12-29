@@ -34,12 +34,13 @@ If the check itself fails, the guard asks you instead of letting the call throug
 
 ## Turn on Jev
 
-Set `TYPESAFE_API_KEY` or `OPENROUTER_API_KEY` in the environment Claude Code runs in, then run `installgate status`. Without a key, only the fixed rules run.
+Set `TYPESAFE_API_KEY` (or `OPENROUTER_API_KEY`, which has not been tried) in the environment Claude Code runs in, then run `installgate status`. Without a key, only the fixed rules run.
 
 - Jev can raise a verdict. It can clear one only when no strong rule matched.
 - In the agent guard, Jev can ask for your approval but can't refuse a call by itself.
-- The cut-offs in `src/verdict.js` and `src/guard.js` are starting guesses. They have not been measured.
-- With Jev on, these are sent to the provider: excerpts of public packages, the commands your agent runs, and web pages or tool results it reads. Known secret formats are removed first. The contents of files the agent reads or edits are not sent.
+- The package cut-offs in `src/verdict.js` were set for `jev-1.14.0`, which is pinned. Measure again before changing the model. The agent guard's cut-offs have only had a short hand-written check (`eval/guard.js`).
+- If Jev doesn't answer, the fixed rules still run and a scan says so.
+- With Jev on, these are sent to the provider: excerpts of the npm packages it scans, the commands your agent runs, and web pages or tool results it reads. Known secret formats are removed first. The contents of files the agent reads or edits are not sent.
 
 ## Findings log
 
@@ -47,20 +48,19 @@ Every finding of every level is kept in `~/.installgate/findings.jsonl`. `instal
 
 ## Measured results
 
-Fixed rules only, on 2026-12-29. Rules were tuned on one set of packages and measured once on another. The set-up is in `eval/`.
+Measured on 2026-12-29 with `jev-1.14.0`. Rules and cut-offs were set on one group of packages and checked on another. The figures show how many packages were blocked or sent for review.
 
-| Test set | Packages | Block | Review | Missed or passed |
+| Test set | Packages | Fixed rules | Jev alone | Both |
 | --- | --- | --- | --- | --- |
-| Popular npm packages | 482 | 0 | 14 (2.9%) | 468 passed |
-| Real packages that were hijacked | 179 | 94 | 61 | 24 missed (13%) |
-| Packages published as malware | 180 | 51 | 52 | 77 missed (43%) |
+| Popular npm packages (false alarms) | 482 | 14 (2.9%) | 3 (0.6%) | 14 (2.9%), none blocked |
+| Real packages that were hijacked | 179 | 155 (87%) | 155 (87%) | 157 (88%) |
+| Packages published as malware | 180 | 103 (57%) | 154 (86%) | 159 (88%) |
 
-An automatic grouping of the misses:
-
-- **Hijacked, 24 missed:** in 20, the malicious code sat in a separate dependency. This test looked at one package at a time, while a real scan also covers dependencies. The other 4 are true misses.
-- **Published as malware, 77 missed:** 37 look like mass-published spam and 8 contain no code. The other 32 are true misses.
-
-Two popular packages, esbuild and next, were left out of the test set because they had been used to fix false alarms. The malware comes from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset), which was itself found largely by one tool, so results on other malware may differ. npm's own malware list, which real scans also check, was not used in this test.
+- Of the 22 hijacked packages still missed, 20 are Mastra packages whose malicious code sat in a separate dependency. This test looked at one package at a time, while a real scan also covers dependencies.
+- Dependencies use a higher Jev cut-off (0.7) than packages you name yourself (0.4). The table uses 0.4. At 0.7, Jev alone flags no popular packages, 154 hijacked ones and 117 published as malware.
+- Hiding package names, versions and descriptions from Jev gave nearly the same results, so it isn't relying on names. Adding a comment that claims the code is safe did not lower the catch rate either. That was one simple attempt; a determined attacker could do better.
+- Two popular packages, esbuild and next, were left out of the test set because they had been used to fix false alarms.
+- The malware comes from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset), which was found largely by one tool, so results on other malware may differ. npm's own malware list, which real scans also check, was not used here.
 
 ## Limits
 

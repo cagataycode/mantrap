@@ -18,7 +18,7 @@ async function scanProject(dir, opts) {
     }));
   }
   const report = await scanPackages(await resolveTree(keep), opts);
-  report.note = 'No package-lock.json, so the versions scanned are the ones npm would pick today.';
+  report.note = [report.note, 'No package-lock.json, so the versions scanned are the ones npm would pick today.'].filter(Boolean).join(' ');
   if (skipped.length) { report.problems.push(`not scanned, because they come from outside npm: ${skipped.join(', ')}`); if (report.verdict === 'ok') report.verdict = 'review'; }
   return report;
 }
