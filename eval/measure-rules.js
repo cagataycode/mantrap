@@ -1,19 +1,21 @@
 // Measures the fixed rules on known malware and on popular packages.
-//   node eval/run.js mal <file with one zip path per line> | good <file with one package name per line>
+//   node eval/measure-rules.js mal <file with one zip path per line> | good <file with one package name per line>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const run = promisify(execFile);
-import { inspectPackage, inspectHistory, viewFor, jevState } from '../src/signals.js';
-import { ruleVerdict } from '../src/verdict.js';
-import { packument, fetchPackage } from '../src/registry.js';
+import { inspectPackage } from '../src/scanner/package-rules.js';
+import { inspectHistory } from '../src/scanner/history-rules.js';
+import { jevState, viewFor } from '../src/scanner/jev-view.js';
+import { ruleVerdict } from '../src/scanner/verdict.js';
+import { packument, fetchPackage } from '../src/scanner/registry.js';
 
 const [kind, list, out] = process.argv.slice(2);
 const items = readFileSync(list, 'utf8').split('\n').filter(Boolean);
 const rows = [];
 
 async function sample(zip) {
-  const raw = JSON.parse((await run('python3', ['-I', new URL('unzip.py', import.meta.url).pathname, zip], { maxBuffer: 1 << 30 })).stdout);
+  const raw = JSON.parse((await run('python3', ['-I', new URL('read-sample.py', import.meta.url).pathname, zip], { maxBuffer: 1 << 30 })).stdout);
   const names = Object.keys(raw);
   const roots = names.filter((n) => /(?:^|\/)package\.json$/.test(n) && !n.includes('node_modules/')).sort((a, b) => a.split('/').length - b.split('/').length);
   const root = roots.length ? roots[0].slice(0, -'package.json'.length) : '';

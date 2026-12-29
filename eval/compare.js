@@ -1,6 +1,6 @@
-// Verdicts with fixed rules alone, Jev alone, and both.  node eval/combine.mjs <jev.js output>...
+// Verdicts with fixed rules alone, Jev alone, and both.  node eval/compare.js <ask-jev.js output>...
 import { readFileSync } from 'node:fs';
-import { withJev, JEV_CUTOFFS as C } from '../src/verdict.js';
+import { withJev, JEV_CUTOFFS as C } from '../src/scanner/verdict.js';
 for (const f of process.argv.slice(2)) {
   const r = JSON.parse(readFileSync(f, 'utf8')).filter((x) => typeof x.jev === 'number');
   const both = r.map((x) => withJev(x.verdict, x.findings, x.jev)), n = (v) => both.filter((x) => x === v).length;

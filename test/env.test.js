@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadEnv } from '../src/env.js';
+import { loadEnv } from '../src/shared/env.js';
 
 const file = join(mkdtempSync(join(tmpdir(), 'ig-env-')), '.env');
 test('.env: loads the key, ignores other settings, and never overrides', () => {

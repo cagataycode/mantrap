@@ -4,9 +4,11 @@ import { join } from 'node:path';
 process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'ig-test-'));
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { installs } = await import('../src/shell.js');
-const { before, after, shellFindings } = await import('../src/guard.js');
-const { ask, backend } = await import('../src/jev.js');
+const { installs } = await import('../src/guard/installs.js');
+const { shellFindings } = await import('../src/guard/command-rules.js');
+const { before } = await import('../src/guard/before.js');
+const { after } = await import('../src/guard/after.js');
+const { ask, backend } = await import('../src/shared/jev.js');
 
 const cwd = mkdtempSync(join(tmpdir(), 'ig-proj-'));
 const ok = async () => ({ report: { verdict: 'ok', packages: [], problems: [] } });
@@ -49,7 +51,7 @@ test('secrets in files ask, and are not logged', async () => {
   const key = 'ghp_' + 'a'.repeat(36);
   const r = await before({ tool_name: 'Write', tool_input: { file_path: '/p/a.js', content: `const k="${key}"` }, session_id: 's' }, { on: false });
   assert.equal(r.decision, 'ask');
-  const { readFindings } = await import('../src/store.js');
+  const { readFindings } = await import('../src/shared/store.js');
   assert.ok(!JSON.stringify(readFindings()).includes(key));
 });
 test('planted instructions are flagged, then network commands ask', async () => {

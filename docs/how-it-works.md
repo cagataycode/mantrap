@@ -1,0 +1,48 @@
+# How it works
+
+## Code layout
+
+| Folder | Purpose |
+| --- | --- |
+| `bin/` | The command you run |
+| `src/cli/` | One file per command, plus the Claude Code hook |
+| `src/scanner/` | Downloads packages in memory, applies the rules, decides the verdict |
+| `src/guard/` | Checks an agent's actions before they run, and results after |
+| `src/shared/` | Jev client, text patterns, `.env` and local storage |
+| `test/` | Automated tests |
+| `eval/` | Accuracy measurements and their package lists |
+
+## A scan
+
+1. npm lists the versions it would install, with install scripts turned off.
+2. Each package is downloaded, checked against its checksum and read in memory.
+3. Fixed rules look at the code, the install scripts and the publishing history. npm's malware list is checked too.
+4. Jev scores each package that has code or an install script.
+5. The verdict is OK, review or block.
+
+Jev can raise a verdict. It can clear one only when no strong rule matched.
+
+## The agent guard
+
+| The agent… | Guard's response |
+| --- | --- |
+| Installs an npm package | Scans it first. Refuses malware, and asks you about anything suspicious or unreadable |
+| Runs a command | Refuses the most destructive ones. Asks about risky ones, such as a force push |
+| Edits files | Asks before writing secrets, or changing sign-in, start-up or guard settings |
+| Reads sign-in files | Asks first |
+| Reads a page, file or tool result | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |
+
+In the guard, Jev can ask for your approval but can't refuse a call by itself. If the guard's check fails, it asks you.
+
+## Privacy
+
+With Jev on, TypeSafe receives code excerpts from scanned packages, the commands your agent runs, and web pages or tool results it reads. Known secret formats are removed first. Files the agent reads or edits are not sent.
+
+Installgate reads only its own `.env`, never one from a project it checks.
+
+## Limits
+
+- Only packages on the public npm registry are scanned. Python and other installs are not.
+- pnpm, yarn and bun lock files are not read. Those projects are scanned at the versions npm would pick today.
+- An install hidden inside a script file, such as `sh setup.sh`, is not seen.
+- The Jev model is pinned in `src/shared/jev.js`. Measure again before changing it.

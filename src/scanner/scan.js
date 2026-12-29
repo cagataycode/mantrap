@@ -1,9 +1,14 @@
-import { fetchPackage, resolveTree, packument, advisories, parseSpec, REGISTRY } from './registry.js';
-import { inspectPackage, inspectHistory, viewFor, jevState } from './signals.js';
-import { ruleVerdict, withJev, worst } from './verdict.js';
-import { ask, backend, jevError, PACKAGE_QUESTIONS } from './jev.js';
-import { readJson, writeJson, record } from './store.js';
+// Scans a list of packages: malware list, fixed rules, publishing history, then Jev.
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { advisories, fetchPackage, fromLock, packument, parseSpec, resolveTree } from './registry.js';
+import { inspectPackage } from './package-rules.js';
+import { inspectHistory } from './history-rules.js';
+import { jevState, viewFor } from './jev-view.js';
+import { ruleVerdict, withJev, worst } from './verdict.js';
+import { ask, backend, jevError, PACKAGE_QUESTIONS } from '../shared/jev.js';
+import { readJson, writeJson, record } from '../shared/store.js';
 
 const RULES = 6; // raise when the rules change, so old cached results are not reused
 
@@ -103,4 +108,22 @@ export async function scanSpecs(specs, opts) {
   if (problems.length) { report.problems.push(...problems); report.verdict = worst(report.verdict, 'review'); }
   return report;
 }
-export { REGISTRY };
+
+/** Scan everything a project's lock file or package.json would install. */
+export async function scanProject(dir, opts) {
+  const lockText = await readFile(join(dir, 'package-lock.json'), 'utf8').catch(() => null);
+  if (lockText) return scanPackages(fromLock(JSON.parse(lockText)), opts);
+  const m = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
+  const keep = {}, skipped = [];
+  for (const k of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    keep[k] = Object.fromEntries(Object.entries(m[k] ?? {}).filter(([n, r]) => {
+      const kind = parseSpec(`${n}@${r}`).kind;
+      if (kind === 'remote') skipped.push(n);
+      return kind === 'registry';
+    }));
+  }
+  const report = await scanPackages(await resolveTree(keep), opts);
+  report.note = [report.note, 'No package-lock.json, so the versions scanned are the ones npm would pick today.'].filter(Boolean).join(' ');
+  if (skipped.length) { report.problems.push(`not scanned, because they come from outside npm: ${skipped.join(', ')}`); if (report.verdict === 'ok') report.verdict = 'review'; }
+  return report;
+}

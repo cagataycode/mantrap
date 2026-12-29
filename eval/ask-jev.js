@@ -1,6 +1,6 @@
-// Asks Jev about packages already read by run.js, and saves its answers.  node eval/jev.js <run.js output> <out.json>
+// Asks Jev about packages already read by measure-rules.js, and saves its answers.  node eval/ask-jev.js <measure-rules.js output> <out.json>
 import { readFileSync, writeFileSync } from 'node:fs';
-import { ask, PACKAGE_QUESTIONS } from '../src/jev.js';
+import { ask, PACKAGE_QUESTIONS } from '../src/shared/jev.js';
 const [inp, out] = process.argv.slice(2);
 const rows = JSON.parse(readFileSync(inp, 'utf8')).filter((r) => !r.skip);
 const queue = [...rows], models = new Set();

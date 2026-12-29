@@ -1,12 +1,13 @@
-`run.js` measures the fixed rules. It reads malware samples in memory and never runs them.
+# Measuring
 
-    node eval/run.js good names.txt out.json     # one package name per line
-    node eval/run.js mal  zips.txt  out.json     # one path per line to a zip in Datadog's dataset
+These scripts repeat the tests in [the results](../docs/results.md). Malware samples are read in memory and never run.
 
-The lists used for the README's figures are in `sets/`. Zip paths there start at the dataset's folder.
+```sh
+node eval/measure-rules.js good names.txt out.json   # one package name per line
+node eval/measure-rules.js mal zips.txt out.json     # one path per line to a zip in Datadog's dataset
+node eval/ask-jev.js out.json out.jev.json           # needs TYPESAFE_API_KEY set in the shell
+node eval/compare.js out.jev.json
+node eval/check-guard.js                             # the guard's Jev questions; also needs the key
+```
 
-Then ask Jev, and compare. This needs a key.
-
-    node eval/jev.js out.json out.jev.json
-    node eval/combine.mjs out.jev.json
-    node eval/guard.js
+`sets/` holds the package lists. Tune on the `.dev` lists and keep the `.test` lists for the final check. Zip paths start at the dataset's folder.

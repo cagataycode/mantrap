@@ -6,6 +6,6 @@
   "type": "module",
   "bin": { "installgate": "bin/installgate.js" },
   "engines": { "node": ">=20.12" },
-  "scripts": { "test": "node --test test/*.test.js", "eval": "node eval/run.js" },
+  "scripts": { "test": "node --test test/*.test.js" },
   "license": "MIT"
 }

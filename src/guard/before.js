@@ -1,0 +1,62 @@
+// Checks a tool call before it runs.
+import { runScan } from '../scanner/run.js';
+import { ACTION_QUESTIONS, ask, backend } from '../shared/jev.js';
+import { record, session } from '../shared/store.js';
+import { CREDENTIAL_PATHS, EXFIL_HOST, findSecrets, redact, visible } from '../shared/text.js';
+import { NET, shellFindings } from './command-rules.js';
+import { checkInstalls } from './install-check.js';
+import { installs } from './installs.js';
+import { commands } from './shell.js';
+
+// Checked only against the short hand-written list in eval/check-guard.js.
+const JEV_ASK = 0.7;
+const JEV_PLANTED = 0.7;
+const REMEMBER = 60 * 60 * 1000;
+const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.installgate\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/;
+
+const READ_ONLY = /^(?:ls|pwd|cat|head|tail|grep|rg|find|wc|echo|which|date|tree|stat|file|sort|uniq|cut|diff|jq|true|test|cd)$/;
+
+/** Before a tool runs. Returns {decision: 'deny' | 'ask' | null, reason, notes}. */
+export async function before(input, { scan = runScan, jev = ask, on = Boolean(backend()) } = {}) {
+  const { tool_name: tool, tool_input: args = {}, cwd = process.cwd() } = input;
+  const s = session(input.session_id);
+  const recent = s.untrusted.filter((u) => Date.now() - u.time < REMEMBER);
+  let findings = [], notes = [];
+  const warn = (id, message) => findings.push({ level: 'high', id, message });
+
+  if (tool === 'Bash' || tool === 'Monitor' || tool === 'PowerShell') {
+    const line = String(args.command ?? '');
+    findings = shellFindings(line, cwd);
+    if (!findings.some((f) => f.level === 'block')) {
+      const r = await checkInstalls(line, cwd, scan);
+      notes = r.notes;
+      for (const m of r.reasons) findings.push({ level: r.level === 'block' ? 'block' : 'high', id: 'install', message: m });
+    }
+    const progs = commands(line).map((c) => c.words[0]);
+    const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || /\bgit\b[^\n;|&]*\b(?:push|remote\s+(?:add|set-url))\b/.test(line) || installs(line).length > 0;
+    if (recent.length && reaches) warn('after-untrusted', `the agent recently read text that tries to give it orders (from ${visible(recent.at(-1).source)}), and this command reaches the network`);
+    if (on && progs.some((p) => !READ_ONLY.test(p)) && !findings.some((f) => f.level === 'block')) {
+      const p = await jev({ tool, command: line.slice(0, 6000), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
+      if (p?.destructive >= JEV_ASK) warn('jev-destructive', `Jev thinks this is hard to undo (${Math.round(p.destructive * 100)}%)`);
+      if (p?.leaks >= JEV_ASK) warn('jev-leak', `Jev thinks this sends private data out (${Math.round(p.leaks * 100)}%)`);
+      if (recent.length && p?.planted >= JEV_PLANTED) warn('jev-planted', `Jev thinks this follows an instruction planted in something the agent read (${Math.round(p.planted * 100)}%)`);
+    }
+  } else if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
+    const path = String(args.file_path ?? args.notebook_path ?? '');
+    const text = [args.content, args.new_string, args.new_source, ...(args.edits ?? []).map((e) => e.new_string)].filter(Boolean).join('\n');
+    if (PROTECTED.test(path)) warn('protected-file', `changes ${visible(path)}, which controls sign-in, start-up or this guard`);
+    const kinds = findSecrets(text);
+    if (kinds.length && !/(?:^|\/)\.env(?:\.|$)/.test(path)) warn('secret-in-file', `writes a secret into a file (${kinds.join(', ')})`);
+  } else if (tool === 'Read') {
+    if (CREDENTIAL_PATHS.test(String(args.file_path ?? ''))) warn('credential-read', 'reads a file that holds sign-in details');
+  } else {
+    const text = JSON.stringify(args);
+    const kinds = findSecrets(text);
+    if (kinds.length) warn('secret-sent', `passes a secret to ${visible(tool)} (${kinds.join(', ')})`);
+    if (tool === 'WebFetch' && EXFIL_HOST.test(text)) warn('drop-address', 'contacts an address often used to collect stolen data');
+  }
+
+  record(findings.map((f) => ({ source: 'agent-action', tool, session: input.session_id, input: redact(JSON.stringify(args)).slice(0, 500), ...f })));
+  const decision = findings.some((f) => f.level === 'block') ? 'deny' : findings.length ? 'ask' : null;
+  return { decision, reason: findings.map((f) => f.message).join('\n'), notes };
+}

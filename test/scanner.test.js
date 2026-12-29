@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readTarball } from '../src/tar.js';
-import { inspectPackage, inspectHistory, lookalike } from '../src/signals.js';
-import { ruleVerdict, withJev } from '../src/verdict.js';
-import { parseSpec, fromLock } from '../src/registry.js';
-import { applies } from '../src/scan.js';
+import { readTarball } from '../src/scanner/tar.js';
+import { inspectPackage } from '../src/scanner/package-rules.js';
+import { inspectHistory } from '../src/scanner/history-rules.js';
+import { lookalike } from '../src/scanner/lookalike.js';
+import { ruleVerdict, withJev } from '../src/scanner/verdict.js';
+import { parseSpec, fromLock } from '../src/scanner/registry.js';
+import { applies } from '../src/scanner/scan.js';
 import { tarball } from './helpers.js';
 
 // These samples are inert text. No test runs them, and every address is reserved for examples.
