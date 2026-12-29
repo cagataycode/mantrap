@@ -34,7 +34,13 @@ If the check itself fails, the guard asks you instead of letting the call throug
 
 ## Turn on Jev
 
-Set `TYPESAFE_API_KEY` (or `OPENROUTER_API_KEY`, which has not been tried) in the environment Claude Code runs in, then run `installgate status`. Without a key, only the fixed rules run.
+Create a file called `.env` in the installgate folder with this line, then run `node bin/installgate.js status`:
+
+```
+TYPESAFE_API_KEY=your-key
+```
+
+The scanner and the agent guard both read it. A variable already set in your environment wins. Installgate never reads a `.env` from the project it is checking. `OPENROUTER_API_KEY` is also accepted but has not been tried. Without a key, only the fixed rules run.
 
 - Jev can raise a verdict. It can clear one only when no strong rule matched.
 - In the agent guard, Jev can ask for your approval but can't refuse a call by itself.

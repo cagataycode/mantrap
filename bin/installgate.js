@@ -5,8 +5,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { before, after, runScan } from '../src/guard.js';
 import { backend } from '../src/jev.js';
+import { loadEnv } from '../src/env.js';
 import { readFindings, HOME } from '../src/store.js';
 import { visible } from '../src/text.js';
+
+loadEnv();
 
 const HELP = `installgate checks npm packages before they are installed, and what a coding agent reads and runs.
 
@@ -108,7 +111,7 @@ function report() {
   return 0;
 }
 
-const status = () => { const b = backend(); console.log(b ? `Jev is on, through ${b.name} (${b.model}).` : 'Jev is off. Set TYPESAFE_API_KEY or OPENROUTER_API_KEY to turn it on. Fixed rules still run.'); return 0; };
+const status = () => { const b = backend(); console.log(b ? `Jev is on, through ${b.name} (${b.model}).` : `Jev is off. Put TYPESAFE_API_KEY=your-key in the .env file in ${resolve(dirname(self), '..')} to turn it on. Fixed rules still run.`); return 0; };
 
 const run = { scan, hook: () => setHook(true), unhook: () => setHook(false), 'hook-run': hookRun, report, status }[cmd];
 process.exitCode = run ? await run() : (console.log(HELP), cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);
