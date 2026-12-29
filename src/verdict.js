@@ -9,7 +9,7 @@ export function ruleVerdict(findings) {
   return new Set(findings.filter((f) => f.level === 'medium').map((f) => f.id)).size >= 2 ? 'review' : 'ok';
 }
 
-// Starting points, not measured values. `installgate eval --jev` prints what is needed to set them.
+// Starting points, not measured values.
 export const JEV_CUTOFFS = { raise: 0.5, block: 0.9, clear: 0.05 };
 
 export function withJev(verdict, findings, malicious, cut = JEV_CUTOFFS) {

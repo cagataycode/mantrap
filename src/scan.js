@@ -46,7 +46,13 @@ async function scanOne(pkg, { known, jev, alone }) {
   } catch (e) { out.findings.push({ level: 'high', id: 'not-scanned', message: `could not be scanned: ${e.message}` }); }
   // Publishing history is a large download, so fetch it only where it can change the answer.
   if (pkg.direct || out.findings.some((f) => f.level !== 'info' || f.id === 'install-script')) {
-    try { out.findings.push(...inspectHistory(pkg, await packument(pkg.name))); }
+    try {
+      const doc = await packument(pkg.name);
+      out.findings.push(...inspectHistory(pkg, doc));
+      // A near-copy of a popular name is worth a question when the package has little history of its own.
+      const twin = out.findings.find((f) => f.id === 'lookalike');
+      if (twin && pkg.direct && Object.keys(doc.versions).length <= 15) twin.level = 'high';
+    }
     catch { out.findings.push({ level: 'info', id: 'no-history', message: 'publishing history could not be read' }); }
   }
   out.verdict = ruleVerdict(out.findings);
