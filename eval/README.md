@@ -8,6 +8,15 @@ node eval/measure-rules.js mal zips.txt out.json     # one path per line to a zi
 node eval/ask-jev.js out.json out.jev.json           # needs TYPESAFE_API_KEY set in the shell
 node eval/compare.js out.jev.json
 node eval/check-guard.js                             # the guard's Jev questions; also needs the key
+
+# Packages from a clone of github.com/lxyeternal/NPMAnalysis, then ask-jev.js and compare.js as above
+node eval/measure-npmanalysis.js path/to/clone eval/sets/npmanalysis.malware.test.txt out.json
+
+# The agent guard, on datasets downloaded from Hugging Face: nemotron, madb0i or rogue
+python3 eval/read-guard-sets.py nemotron train.jsonl > examples.jsonl
+node eval/measure-guard.js examples.jsonl
 ```
+
+The guard datasets are not copied here. Rogue Security's is for non-commercial use only.
 
 `sets/` holds the package lists. Tune on the `.dev` lists and keep the `.test` lists for the final check. Zip paths start at the dataset's folder.

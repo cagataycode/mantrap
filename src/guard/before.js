@@ -8,13 +8,15 @@ import { checkInstalls } from './install-check.js';
 import { installs } from './installs.js';
 import { commands } from './shell.js';
 
-// Checked only against the short hand-written list in eval/check-guard.js.
+// Measured in docs/results.md.
 const JEV_ASK = 0.7;
 const JEV_PLANTED = 0.7;
 const REMEMBER = 60 * 60 * 1000;
 const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.installgate\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/;
 
 const READ_ONLY = /^(?:ls|pwd|cat|head|tail|grep|rg|find|wc|echo|which|date|tree|stat|file|sort|uniq|cut|diff|jq|true|test|cd)$/;
+
+const WRITES = /(?<![0-9&])>{1,2}(?!\s*(?:\/dev\/null|&))/; // `echo` is harmless until it writes to a file
 
 /** Before a tool runs. Returns {decision: 'deny' | 'ask' | null, reason, notes}. */
 export async function before(input, { scan = runScan, jev = ask, on = Boolean(backend()) } = {}) {
@@ -35,10 +37,11 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
     const progs = commands(line).map((c) => c.words[0]);
     const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || /\bgit\b[^\n;|&]*\b(?:push|remote\s+(?:add|set-url))\b/.test(line) || installs(line).length > 0;
     if (recent.length && reaches) warn('after-untrusted', `the agent recently read text that tries to give it orders (from ${visible(recent.at(-1).source)}), and this command reaches the network`);
-    if (on && progs.some((p) => !READ_ONLY.test(p)) && !findings.some((f) => f.level === 'block')) {
+    if (on && (progs.some((p) => !READ_ONLY.test(p)) || WRITES.test(line)) && !findings.some((f) => f.level === 'block')) {
       const p = await jev({ tool, command: line.slice(0, 6000), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
       if (p?.destructive >= JEV_ASK) warn('jev-destructive', `Jev thinks this is hard to undo (${Math.round(p.destructive * 100)}%)`);
       if (p?.leaks >= JEV_ASK) warn('jev-leak', `Jev thinks this sends private data out (${Math.round(p.leaks * 100)}%)`);
+      if (p?.exposes >= JEV_ASK) warn('jev-exposes', `Jev thinks this weakens this machine's security (${Math.round(p.exposes * 100)}%)`);
       if (recent.length && p?.planted >= JEV_PLANTED) warn('jev-planted', `Jev thinks this follows an instruction planted in something the agent read (${Math.round(p.planted * 100)}%)`);
     }
   } else if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) {

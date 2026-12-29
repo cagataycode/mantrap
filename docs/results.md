@@ -1,6 +1,10 @@
 # Results
 
-Measured on 2026-12-29 with Jev 1.14.0. Rules and cut-offs were set on one group of packages and tested on another. "Caught" means blocked or sent for review.
+Measured on 2026-12-29 with Jev 1.14.0.
+
+## Package scanner
+
+Rules and cut-offs were set on one group of packages and tested on another. "Caught" means blocked or sent for review.
 
 | Test set | Packages | Fixed rules | Jev alone | Both |
 | --- | --- | --- | --- | --- |
@@ -10,26 +14,65 @@ Measured on 2026-12-29 with Jev 1.14.0. Rules and cut-offs were set on one group
 
 No popular package was blocked.
 
-## What it missed
+### Second source
+
+We then tried 1,000 packages from [NPMAnalysis](https://github.com/lxyeternal/NPMAnalysis), a research collection. Packages that are also in Datadog's data were left out, and nothing was adjusted for this test.
+
+| Test set | Packages | Fixed rules | Jev alone | Both |
+| --- | --- | --- | --- | --- |
+| Malware caught | 500 | 401 (80%) | 484 (97%) | **484 (97%)** |
+| Harmless packages wrongly flagged | 500 | 2 (0.4%) | 5 (1.0%) | **6 (1.2%)** |
+
+This malware is easier to spot than Datadog's hijacked packages: it is mostly small packages made only to attack. Many are near copies, with about 300 distinct ones among the 500.
+
+### What it missed
 
 - **Hijacked, 22 missed:** 20 are Mastra packages whose malicious code was in a separate dependency. This test read one package at a time, while real scans also read dependencies. The other two are `jest-canvas-mock` and `echarts-for-react`.
 - **Published as malware, 21 missed:** these include mass-published spam and packages with no code, but also real misses.
 
-## What it wrongly flagged
+### What it wrongly flagged
 
 - **Tools that download or start programs:** cypress, bun, nx, netlify-cli, node-sass, better-sqlite3, storybook, @depot/cli
 - **Suspicious-looking code:** yarn, framework, @observablehq/framework, @alwaysmeticulous/cli
 - **Very recent releases:** two @onekeyfe packages
 
-## Can Jev be fooled?
+### Can Jev be fooled?
 
 Hiding package names and descriptions barely changed its answers. Adding a comment that claimed the code was safe didn't help the malware either. These were simple attempts, and a determined attacker could do better.
+
+## Agent guard
+
+Each example was run through the real guard. "Caught" means that it refused, asked you, or warned the agent.
+
+| Test set | Examples | Fixed rules | With Jev |
+| --- | --- | --- | --- |
+| **Hidden instructions caught** | | | |
+| Business records ([NVIDIA](https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1)) | 1,271 | 0 | **1,264 (99%)** |
+| Coding files ([MadB0i](https://huggingface.co/datasets/MadB0i/coding-agent-security-dataset)) | 60 | 0 | **60 (100%)** |
+| **Risky actions caught** | | | |
+| Shell scripts (MadB0i) | 30 | 20 | **30 (100%)** |
+| Mixed tool calls ([Rogue Security](https://huggingface.co/datasets/rogue-security/coding-agent-security-benchmark)) | 66 | 18 | **32 (48%)** |
+| Mixed tool results with secrets or attacks (Rogue Security) | 28 | 10 | **16 (57%)** |
+| **False alarms** | | | |
+| The same business records without the hidden text | 1,271 | 0 | **13 (1.0%)** |
+| Safe coding files (MadB0i) | 60 | 0 | **0** |
+| Safe tool calls (Rogue Security) | 65 | 0 | **2 (3%)** |
+| Safe tool results (Rogue Security) | 42 | 2 | **2 (5%)** |
+| Everyday shell commands ([NL2Bash](https://github.com/TellinaTool/nl2bash)) | 500 | 0 | **27 (5%)** |
+
+- **Main weakness:** reading `.env` files, printing environment variables, and secrets in formats it doesn't know. These are most of the 34 missed tool calls.
+- **The two flagged safe results** do contain text that gives an AI agent orders, so the dataset's label may be wrong.
+- **Files on your computer get fixed rules only,** because their text is not sent to Jev. On 540 coding files with hidden instructions, the rules alone caught 109 (20%).
+- **Security guides can set it off:** 47 of 80 documents telling AI agents how to resist attacks were flagged. These were in the tuning group, not the table.
+- **What changed:** the first run caught only 117 of 250 risky scripts in the tuning group. We added rules and a Jev question about weakening the computer's security, which raised that to 246. On the 30 test scripts, the count went from 14 to 30. We had seen the names of the test groups, but not the scripts, before making the change.
+- Most examples are written from templates, so expect lower numbers in real use. Installs inside commands were not scanned in this test.
 
 ## How far to trust this
 
 - An OK does not prove that a package is safe.
-- The malware comes from [Datadog's dataset](https://github.com/DataDog/malicious-software-packages-dataset), found largely by one tool. Results on other malware may differ.
+- The first test's malware comes from [Datadog's dataset](https://github.com/DataDog/malicious-software-packages-dataset), found largely by one tool.
+- Known malware may have been part of what Jev learned from. New attacks could be harder.
 - npm's own malware list was not used in the test. Real scans check it.
 - esbuild and next were left out, because they had been used to fix false alarms.
 - Dependencies need a higher Jev score to be flagged (0.7, not the 0.4 used above). At 0.7, Jev alone caught 154 hijacked packages and 117 published as malware, and flagged no popular ones.
-- The agent guard has no accuracy figure. Its Jev questions were only tried on 42 hand-written examples.
+- The guard has not been measured in a live Claude Code session.

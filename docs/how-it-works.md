@@ -27,7 +27,7 @@ Jev can raise a verdict. It can clear one only when no strong rule matched.
 | The agent… | Guard's response |
 | --- | --- |
 | Installs an npm package | Scans it first. Refuses malware, and asks you about anything suspicious or unreadable |
-| Runs a command | Refuses the most destructive ones. Asks about risky ones, such as a force push |
+| Runs a command | Refuses the most destructive ones. Asks about risky ones, such as a force push or opening remote access |
 | Edits files | Asks before writing secrets, or changing sign-in, start-up or guard settings |
 | Reads sign-in files | Asks first |
 | Reads a page, file or tool result | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |

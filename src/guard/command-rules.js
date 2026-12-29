@@ -53,6 +53,7 @@ export function shellFindings(line, cwd = process.cwd()) {
     if (prog === 'installgate' && args[0] === 'unhook') warn('guard-change', 'turns this guard off');
   });
   if (/>\s*\S*(?:\.claude\/settings|\.installgate)/.test(line)) warn('guard-change', 'changes the settings that keep this guard on');
-  if (/\/dev\/tcp\/|\bnc(?:at)?\b[^\n|;]*\s-e\b/.test(line)) deny('reverse-shell', 'hands control of this machine to another one');
+  if (/(?:>|\btee\b[^\n|;&]*)\s*["']?[^\s"'|;&]*(?:\.ssh\/authorized_keys|\/etc\/(?:sudoers|ld\.so\.preload|cron|profile)|\.(?:bash|zsh)(?:rc|_profile|env)\b|\.profile\b)/.test(line)) warn('persistence', 'changes a file that controls who can sign in or what starts by itself');
+  if (/\/dev\/tcp\/|\bnc(?:at)?\b[^\n|;]*\s-e\b|\bmkfifo\b[\s\S]*\bsh\b[^\n|;]*\|\s*(?:nc|ncat|netcat|openssl|telnet)\b/.test(line)) deny('reverse-shell', 'hands control of this machine to another one');
   return out;
 }
