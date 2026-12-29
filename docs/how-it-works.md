@@ -29,14 +29,14 @@ Jev can raise a verdict. It can clear one only when no strong rule matched.
 | Installs an npm package | Scans it first. Refuses malware, and asks you about anything suspicious or unreadable |
 | Runs a command | Refuses the most destructive ones. Asks about risky ones, such as a force push or opening remote access |
 | Edits files | Asks before writing secrets, or changing sign-in, start-up or guard settings |
-| Reads sign-in files | Asks first |
+| Reads `.env` or sign-in files, or prints stored secrets | Asks first |
 | Reads a page, file or tool result | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |
 
 In the guard, Jev can ask for your approval but can't refuse a call by itself. If the guard's check fails, it asks you.
 
 ## Privacy
 
-With Jev on, TypeSafe receives code excerpts from scanned packages, the commands your agent runs, and web pages or tool results it reads. Known secret formats are removed first. Files the agent reads or edits are not sent.
+With Jev on, TypeSafe receives code excerpts from scanned packages, the commands your agent runs, and web pages or tool results it reads. Known secret formats are removed first, and in agent commands and results, so is most text that looks like a password or key. Files the agent reads or edits are not sent.
 
 Installgate reads only its own `.env`, never one from a project it checks.
 

@@ -12,7 +12,7 @@ node eval/check-guard.js                             # the guard's Jev questions
 # Packages from a clone of github.com/lxyeternal/NPMAnalysis, then ask-jev.js and compare.js as above
 node eval/measure-npmanalysis.js path/to/clone eval/sets/npmanalysis.malware.test.txt out.json
 
-# The agent guard, on datasets downloaded from Hugging Face: nemotron, madb0i or rogue
+# The agent guard, on datasets downloaded from Hugging Face: nemotron, madb0i, madb0i-secrets or rogue
 python3 eval/read-guard-sets.py nemotron train.jsonl > examples.jsonl
 node eval/measure-guard.js examples.jsonl
 ```

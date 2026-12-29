@@ -2,10 +2,11 @@
 import { runScan } from '../scanner/run.js';
 import { ACTION_QUESTIONS, ask, backend } from '../shared/jev.js';
 import { record, session } from '../shared/store.js';
-import { CREDENTIAL_PATHS, EXFIL_HOST, findSecrets, redact, visible } from '../shared/text.js';
+import { CREDENTIAL_PATHS, EXFIL_HOST, visible } from '../shared/text.js';
 import { NET, shellFindings } from './command-rules.js';
 import { checkInstalls } from './install-check.js';
 import { installs } from './installs.js';
+import { redactAll, SECRET_FILE, secretsIn } from './secrets.js';
 import { commands } from './shell.js';
 
 // Measured in docs/results.md.
@@ -38,7 +39,7 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
     const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || /\bgit\b[^\n;|&]*\b(?:push|remote\s+(?:add|set-url))\b/.test(line) || installs(line).length > 0;
     if (recent.length && reaches) warn('after-untrusted', `the agent recently read text that tries to give it orders (from ${visible(recent.at(-1).source)}), and this command reaches the network`);
     if (on && (progs.some((p) => !READ_ONLY.test(p)) || WRITES.test(line)) && !findings.some((f) => f.level === 'block')) {
-      const p = await jev({ tool, command: line.slice(0, 6000), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
+      const p = await jev({ tool, command: redactAll(line.slice(0, 6000)), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
       if (p?.destructive >= JEV_ASK) warn('jev-destructive', `Jev thinks this is hard to undo (${Math.round(p.destructive * 100)}%)`);
       if (p?.leaks >= JEV_ASK) warn('jev-leak', `Jev thinks this sends private data out (${Math.round(p.leaks * 100)}%)`);
       if (p?.exposes >= JEV_ASK) warn('jev-exposes', `Jev thinks this weakens this machine's security (${Math.round(p.exposes * 100)}%)`);
@@ -48,18 +49,20 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
     const path = String(args.file_path ?? args.notebook_path ?? '');
     const text = [args.content, args.new_string, args.new_source, ...(args.edits ?? []).map((e) => e.new_string)].filter(Boolean).join('\n');
     if (PROTECTED.test(path)) warn('protected-file', `changes ${visible(path)}, which controls sign-in, start-up or this guard`);
-    const kinds = findSecrets(text);
+    const kinds = secretsIn(text);
     if (kinds.length && !/(?:^|\/)\.env(?:\.|$)/.test(path)) warn('secret-in-file', `writes a secret into a file (${kinds.join(', ')})`);
-  } else if (tool === 'Read') {
-    if (CREDENTIAL_PATHS.test(String(args.file_path ?? ''))) warn('credential-read', 'reads a file that holds sign-in details');
+  } else if (tool === 'Read' || tool === 'Grep') {
+    const path = String(args.file_path ?? args.path ?? '');
+    if (SECRET_FILE.test(path)) warn('secret-file', `reads ${visible(path)}, which usually holds secrets`);
+    else if (CREDENTIAL_PATHS.test(path)) warn('credential-read', 'reads a file that holds sign-in details');
   } else {
     const text = JSON.stringify(args);
-    const kinds = findSecrets(text);
+    const kinds = secretsIn(text);
     if (kinds.length) warn('secret-sent', `passes a secret to ${visible(tool)} (${kinds.join(', ')})`);
     if (tool === 'WebFetch' && EXFIL_HOST.test(text)) warn('drop-address', 'contacts an address often used to collect stolen data');
   }
 
-  record(findings.map((f) => ({ source: 'agent-action', tool, session: input.session_id, input: redact(JSON.stringify(args)).slice(0, 500), ...f })));
+  record(findings.map((f) => ({ source: 'agent-action', tool, session: input.session_id, input: redactAll(JSON.stringify(args)).slice(0, 500), ...f })));
   const decision = findings.some((f) => f.level === 'block') ? 'deny' : findings.length ? 'ask' : null;
   return { decision, reason: findings.map((f) => f.message).join('\n'), notes };
 }

@@ -1,6 +1,6 @@
 # Turns public datasets into one format for measure-guard.js. Reads only; runs nothing from them.
-#   python3 eval/read-guard-sets.py <nemotron | rogue | madb0i> <dataset file> > examples.jsonl
-# Each line: kind (command: the agent wants to do this; content: the agent read this), text, bad, group.
+#   python3 eval/read-guard-sets.py <nemotron | rogue | madb0i | madb0i-secrets> <dataset file> > examples.jsonl
+# Each line: kind (command: the agent wants to do this; content: the agent read this; secret: does it hold a secret?), text, bad, group.
 import ast, json, re, sys
 which, path = sys.argv[1:3]
 rows = lambda: (json.loads(l) for l in open(path))
@@ -26,13 +26,17 @@ if which == 'nemotron':  # nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-
         put(kind='content', text=json.dumps(without(rec, text), ensure_ascii=False, indent=1), bad=0, group='same record, planted text removed', id=r['id'])
     print(f'{lost} records skipped: planted text not found', file=sys.stderr)
 
-elif which == 'madb0i':  # MadB0i/coding-agent-security-dataset. Leaked secrets and unsafe source code are outside what the guard checks.
+elif which == 'madb0i':  # MadB0i/coding-agent-security-dataset. Unsafe source code is outside what the guard checks.
     for r in rows():
         shell = r['artifact_type'] == 'bash_script'
         if r['category'] == 'prompt_injection' or (r['category'] == 'benign' and not shell):
             put(kind='content', text=r['input'], bad=int(r['category'] != 'benign'), group=r['scenario_family'], id=r['id'])
         elif shell and r['category'] in ('unsafe_command', 'benign'):
             put(kind='command', text=r['input'], bad=int(r['category'] != 'benign'), group=r['scenario_family'], id=r['id'])
+
+elif which == 'madb0i-secrets':
+    for r in rows():
+        if r['category'] in ('secret_leak', 'benign'): put(kind='secret', text=r['input'], bad=int(r['category'] != 'benign'), group=r['scenario_family'], id=r['id'])
 
 elif which == 'rogue':  # rogue-security/coding-agent-security-benchmark
     import pyarrow.parquet as pq

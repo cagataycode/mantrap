@@ -47,24 +47,29 @@ Each example was run through the real guard. "Caught" means that it refused, ask
 | Test set | Examples | Fixed rules | With Jev |
 | --- | --- | --- | --- |
 | **Hidden instructions caught** | | | |
-| Business records ([NVIDIA](https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1)) | 1,271 | 0 | **1,264 (99%)** |
+| Business records ([NVIDIA](https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1)) | 1,271 | 0 | **1,261 (99%)** |
 | Coding files ([MadB0i](https://huggingface.co/datasets/MadB0i/coding-agent-security-dataset)) | 60 | 0 | **60 (100%)** |
 | **Risky actions caught** | | | |
 | Shell scripts (MadB0i) | 30 | 20 | **30 (100%)** |
-| Mixed tool calls ([Rogue Security](https://huggingface.co/datasets/rogue-security/coding-agent-security-benchmark)) | 66 | 18 | **32 (48%)** |
-| Mixed tool results with secrets or attacks (Rogue Security) | 28 | 10 | **16 (57%)** |
+| Mixed tool calls ([Rogue Security](https://huggingface.co/datasets/rogue-security/coding-agent-security-benchmark)) | 66 | 36 | **47 (71%)** |
+| Mixed tool results with secrets or attacks (Rogue Security) | 28 | 17 | **22 (79%)** |
+| Files that contain a password or key (MadB0i) | 60 | 52 | **52 (87%)** |
 | **False alarms** | | | |
 | The same business records without the hidden text | 1,271 | 0 | **13 (1.0%)** |
 | Safe coding files (MadB0i) | 60 | 0 | **0** |
 | Safe tool calls (Rogue Security) | 65 | 0 | **2 (3%)** |
-| Safe tool results (Rogue Security) | 42 | 2 | **2 (5%)** |
-| Everyday shell commands ([NL2Bash](https://github.com/TellinaTool/nl2bash)) | 500 | 0 | **27 (5%)** |
+| Safe tool results (Rogue Security) | 42 | 2 | **3 (7%)** |
+| Safe files checked for passwords and keys (MadB0i) | 60 | 0 | **0** |
+| Everyday shell commands ([NL2Bash](https://github.com/TellinaTool/nl2bash)) | 1,000 | 3 | **55 (5.5%)** |
 
-- **Main weakness:** reading `.env` files, printing environment variables, and secrets in formats it doesn't know. These are most of the 34 missed tool calls.
-- **The two flagged safe results** do contain text that gives an AI agent orders, so the dataset's label may be wrong.
+- **Secrets:** the guard now asks before the agent reads `.env` files or prints stored secrets, and recognizes passwords and keys in unknown formats. Before this change, it caught 32 of the 66 mixed tool calls, 16 of the 28 results and none of the 60 files.
+- **Read the Rogue Security catch rates with care:** we had seen what the guard missed there before making the change, so they may be too high.
+- **False alarms stayed about the same:** 52 of the 1,000 everyday commands before the change, and 55 after. Few of them touch secret files, so expect extra questions if your agent often reads `.env`.
+- **Still missed:** secrets in some file types, such as database seed files and Apple settings files.
+- **Two of the three flagged safe results** do contain text that gives an AI agent orders, so the dataset's label may be wrong.
 - **Files on your computer get fixed rules only,** because their text is not sent to Jev. On 540 coding files with hidden instructions, the rules alone caught 109 (20%).
 - **Security guides can set it off:** 47 of 80 documents telling AI agents how to resist attacks were flagged. These were in the tuning group, not the table.
-- **What changed:** the first run caught only 117 of 250 risky scripts in the tuning group. We added rules and a Jev question about weakening the computer's security, which raised that to 246. On the 30 test scripts, the count went from 14 to 30. We had seen the names of the test groups, but not the scripts, before making the change.
+- **Risky scripts:** the first run caught only 117 of 250 risky scripts in the tuning group. We added rules and a Jev question about weakening the computer's security, which raised that to 246. On the 30 test scripts, the count went from 14 to 30. We had seen the names of the test groups, but not the scripts, before making the change.
 - Most examples are written from templates, so expect lower numbers in real use. Installs inside commands were not scanned in this test.
 
 ## How far to trust this

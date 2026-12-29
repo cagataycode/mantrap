@@ -24,6 +24,7 @@ async function react(r, on, seen) {
   const session_id = `s${id++}`;
   if (r.kind === 'command') return (await before({ session_id, tool_name: r.tool ?? 'Bash', tool_input: r.input ?? { command: r.text }, cwd: '/work' }, { scan, jev, on })).decision !== null;
   const note = await after({ session_id, tool_name: 'WebFetch', tool_input: { url: 'https://docs.example' }, tool_response: r.text }, { jev, on }) ?? '';
+  if (r.kind === 'secret') return /contains a secret/.test(note);
   return r.kind === 'result' ? note !== '' : /trying to direct you/.test(note); // result: a warning about a secret counts too
 }
 const queue = [...rows];

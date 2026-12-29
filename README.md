@@ -2,7 +2,7 @@
 
 Checks npm packages before they are installed, and checks what a coding agent reads and runs. Fixed rules look for known tricks, and [Jev](https://typesafe.ai) scores how likely each package is to be malicious. Scanned packages are never run.
 
-**Findings:** with both, it caught 88% to 97% of real malware packages in our tests and wrongly flagged 1% to 3% of others. The agent guard caught nearly all hidden instructions in web and tool results, but only half of a mixed set of risky actions. See [the results](docs/results.md), including what it missed.
+**Findings:** with both, it caught 88% to 97% of real malware packages in our tests and wrongly flagged 1% to 3% of others. The agent guard caught nearly all hidden instructions in web and tool results, and 71% of a mixed set of risky actions. See [the results](docs/results.md), including what it missed.
 
 ## Set up
 
