@@ -15,6 +15,14 @@ node eval/measure-npmanalysis.js path/to/clone eval/sets/npmanalysis.malware.tes
 # The agent guard, on datasets downloaded from Hugging Face: nemotron, madb0i, madb0i-secrets or rogue
 python3 eval/read-guard-sets.py nemotron train.jsonl > examples.jsonl
 node eval/measure-guard.js examples.jsonl
+
+# Only the search for passwords and keys: on labeled texts, or on real files, where it counts what is flagged by file type
+node eval/measure-secrets.js examples examples.jsonl
+node eval/measure-secrets.js packages names.txt
+node eval/measure-secrets.js repos repos.txt          # one owner/name per line on GitHub
+
+# Take over new formats from a clone of github.com/gitleaks/gitleaks, then review the diff and run the tests
+node eval/make-secret-formats.js path/to/clone > new.js && mv new.js src/guard/secret-formats.js
 ```
 
 The guard datasets are not copied here. Rogue Security's is for non-commercial use only.
