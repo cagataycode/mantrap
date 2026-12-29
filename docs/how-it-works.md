@@ -27,10 +27,12 @@ Jev can raise a verdict. It can clear one only when no strong rule matched.
 | The agent… | Guard's response |
 | --- | --- |
 | Installs an npm package | Scans it first. Refuses malware, and asks you about anything suspicious or unreadable |
-| Runs a command | Refuses the most destructive ones. Asks about risky ones, such as a force push or opening remote access |
+| Runs a command | Refuses the most destructive ones. Asks about ones that are hard to undo or open things up, such as a force push, deleting a database, `terraform destroy` or remote access |
 | Edits files | Asks before writing secrets, or changing sign-in, start-up or guard settings |
 | Reads `.env` or sign-in files, or prints stored secrets | Asks first |
 | Reads a page, file or tool result | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |
+
+Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, and scripts written earlier in the same command. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
 
 In the guard, Jev can ask for your approval but can't refuse a call by itself. If the guard's check fails, it asks you.
 
@@ -44,5 +46,6 @@ Installgate reads only its own `.env`, never one from a project it checks.
 
 - Only packages on the public npm registry are scanned. Python and other installs are not.
 - pnpm, yarn and bun lock files are not read. Those projects are scanned at the versions npm would pick today.
+- The command rules are not a sandbox. A script file that was already on disk, or a name worked out in a way the reader doesn't know, is not seen.
 - An install hidden inside a script file, such as `sh setup.sh`, is not seen.
 - The Jev model is pinned in `src/shared/jev.js`. Measure again before changing it.

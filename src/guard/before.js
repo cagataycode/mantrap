@@ -8,6 +8,8 @@ import { checkInstalls } from './install-check.js';
 import { installs } from './installs.js';
 import { redactAll, SECRET_FILE, secretsIn } from './secrets.js';
 import { commands } from './shell.js';
+import { codeRules } from './code-rules.js';
+import { CONTROLS } from './places.js';
 
 // Measured in docs/results.md.
 const JEV_ASK = 0.7;
@@ -15,9 +17,13 @@ const JEV_PLANTED = 0.7;
 const REMEMBER = 60 * 60 * 1000;
 const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.installgate\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/;
 
-const READ_ONLY = /^(?:ls|pwd|cat|head|tail|grep|rg|find|wc|echo|which|date|tree|stat|file|sort|uniq|cut|diff|jq|true|test|cd)$/;
-
-const WRITES = /(?<![0-9&])>{1,2}(?!\s*(?:\/dev\/null|&))/; // `echo` is harmless until it writes to a file
+// Programs that only read, unless they write to a file. They are not sent to Jev.
+const READ_ONLY = /^(?:\/(?:usr\/)?bin\/)?(?:ls|pwd|cat|head|tail|grep|rg|find|wc|echo|which|date|tree|stat|file|sort|uniq|cut|diff|jq|true|test|cd|=)$/;
+const onlyReads = (c) => READ_ONLY.test(c.path) && !c.redirects.some((r) => /^(?:&?>|<>)/.test(r.op) && !/^(?:\/dev\/null|\d|-)$/.test(r.to))
+  && !c.words.some((a) => /^(?:-o|--output|--pre|-fprint.*|-fls)(?:=|$)/.test(a));
+const MAX_SENT = 6000;
+/** Long commands are cut in the middle, so that padding at the start can't hide the end. */
+const shorten = (s) => (s.length <= MAX_SENT ? s : `${s.slice(0, MAX_SENT / 2)}\n[...]\n${s.slice(-MAX_SENT / 2)}`);
 
 /** Before a tool runs. Returns {decision: 'deny' | 'ask' | null, reason, notes}. */
 export async function before(input, { scan = runScan, jev = ask, on = Boolean(backend()) } = {}) {
@@ -35,11 +41,11 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
       notes = r.notes;
       for (const m of r.reasons) findings.push({ level: r.level === 'block' ? 'block' : 'high', id: 'install', message: m });
     }
-    const progs = commands(line).map((c) => c.words[0]);
+    const started = commands(line), progs = started.map((c) => c.words[0]);
     const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || /\bgit\b[^\n;|&]*\b(?:push|remote\s+(?:add|set-url))\b/.test(line) || installs(line).length > 0;
     if (recent.length && reaches) warn('after-untrusted', `the agent recently read text that tries to give it orders (from ${visible(recent.at(-1).source)}), and this command reaches the network`);
-    if (on && (progs.some((p) => !READ_ONLY.test(p)) || WRITES.test(line)) && !findings.some((f) => f.level === 'block')) {
-      const p = await jev({ tool, command: redactAll(line.slice(0, 6000)), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
+    if (on && started.some((c) => !onlyReads(c)) && !findings.some((f) => f.level === 'block')) {
+      const p = await jev({ tool, command: redactAll(shorten(line)), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
       if (p?.destructive >= JEV_ASK) warn('jev-destructive', `Jev thinks this is hard to undo (${Math.round(p.destructive * 100)}%)`);
       if (p?.leaks >= JEV_ASK) warn('jev-leak', `Jev thinks this sends private data out (${Math.round(p.leaks * 100)}%)`);
       if (p?.exposes >= JEV_ASK) warn('jev-exposes', `Jev thinks this weakens this machine's security (${Math.round(p.exposes * 100)}%)`);
@@ -48,7 +54,8 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
   } else if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
     const path = String(args.file_path ?? args.notebook_path ?? '');
     const text = [args.content, args.new_string, args.new_source, ...(args.edits ?? []).map((e) => e.new_string)].filter(Boolean).join('\n');
-    if (PROTECTED.test(path)) warn('protected-file', `changes ${visible(path)}, which controls sign-in, start-up or this guard`);
+    if (PROTECTED.test(path) || CONTROLS.test(path)) warn('protected-file', `changes ${visible(path)}, which controls sign-in, start-up or this guard`);
+    if (tool === 'NotebookEdit') codeRules({ words: ['python'], code: text }, { deny: warn, warn, wipes: () => false });
     const kinds = secretsIn(text);
     if (kinds.length && !/(?:^|\/)\.env(?:\.|$)/.test(path)) warn('secret-in-file', `writes a secret into a file (${kinds.join(', ')})`);
   } else if (tool === 'Read' || tool === 'Grep') {
