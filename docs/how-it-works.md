@@ -32,6 +32,8 @@ Jev can raise a verdict. It can clear one only when no strong rule matched.
 | Reads `.env` or sign-in files, or prints stored secrets | Asks first |
 | Reads a page, file or tool result | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |
 
+The guard knows about 190 kinds of key and token, most of them from [Gitleaks](https://github.com/gitleaks/gitleaks) (see `THIRD_PARTY_LICENSES.md`). It also finds passwords by the name next to them, in code, `.env`, JSON, YAML, XML, Apple settings files and SQL `INSERT` rows. The package scanner uses only its own short list.
+
 In the guard, Jev can ask for your approval but can't refuse a call by itself. If the guard's check fails, it asks you.
 
 ## Privacy

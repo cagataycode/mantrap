@@ -39,7 +39,7 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
     const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || /\bgit\b[^\n;|&]*\b(?:push|remote\s+(?:add|set-url))\b/.test(line) || installs(line).length > 0;
     if (recent.length && reaches) warn('after-untrusted', `the agent recently read text that tries to give it orders (from ${visible(recent.at(-1).source)}), and this command reaches the network`);
     if (on && (progs.some((p) => !READ_ONLY.test(p)) || WRITES.test(line)) && !findings.some((f) => f.level === 'block')) {
-      const p = await jev({ tool, command: redactAll(line.slice(0, 6000)), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
+      const p = await jev({ tool, command: redactAll(line).slice(0, 6000), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
       if (p?.destructive >= JEV_ASK) warn('jev-destructive', `Jev thinks this is hard to undo (${Math.round(p.destructive * 100)}%)`);
       if (p?.leaks >= JEV_ASK) warn('jev-leak', `Jev thinks this sends private data out (${Math.round(p.leaks * 100)}%)`);
       if (p?.exposes >= JEV_ASK) warn('jev-exposes', `Jev thinks this weakens this machine's security (${Math.round(p.exposes * 100)}%)`);
@@ -62,7 +62,7 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
     if (tool === 'WebFetch' && EXFIL_HOST.test(text)) warn('drop-address', 'contacts an address often used to collect stolen data');
   }
 
-  record(findings.map((f) => ({ source: 'agent-action', tool, session: input.session_id, input: redactAll(JSON.stringify(args)).slice(0, 500), ...f })));
+  record(findings.map((f) => ({ source: 'agent-action', tool, session: input.session_id, input: redactAll(JSON.stringify(args)).slice(0, 500), ...f, message: redactAll(f.message) })));
   const decision = findings.some((f) => f.level === 'block') ? 'deny' : findings.length ? 'ask' : null;
   return { decision, reason: findings.map((f) => f.message).join('\n'), notes };
 }

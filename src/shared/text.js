@@ -1,6 +1,7 @@
 // Patterns shared by the package scanner and the agent guard.
 
-const SECRETS = [
+// The scanner's findings and Jev's view of a package depend on this list. The guard adds more in src/guard/secret-formats.js.
+export const SECRETS = [
   ['AWS access key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
   ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/g],
   ['npm token', /\bnpm_[A-Za-z0-9]{36}\b/g],
