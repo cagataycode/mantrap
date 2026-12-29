@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseSpec } from '../scanner/registry.js';
 import { visible } from '../shared/text.js';
-import { expand } from './command-rules.js';
+import { expand } from './places.js';
 import { installs } from './installs.js';
 
 const describe = (p) => {
