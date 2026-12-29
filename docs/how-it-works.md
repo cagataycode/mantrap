@@ -16,11 +16,19 @@
 
 1. npm lists the versions it would install, with install scripts turned off.
 2. Each package is downloaded, checked against its checksum and read in memory.
-3. Fixed rules look at the code, the install scripts and the publishing history. npm's malware list is checked too.
+3. Fixed rules look at the code, the install scripts and the publishing history. npm's malware list is checked too, and [OpenSSF's](https://github.com/ossf/malicious-packages) if you have downloaded it.
 4. Jev scores each package that has code or an install script.
 5. The verdict is OK, review or block.
 
 Jev can raise a verdict. It can clear one only when no strong rule matched.
+
+### The two malware lists
+
+- **npm's list blocks.** It is asked on every scan, and the answer is never stored.
+- **OpenSSF's list asks for review.** It has far more records, but it has wrongly listed releases of puppeteer, astro and react. Most of its withdrawn npm reports came from one automated tool.
+- **It is a local copy**, stored in `~/.installgate/openssf.json` (about 10 MB). When the copy is over an hour old, a scan first fetches the records that changed. If that fails, the scan says so and the verdict is at least review.
+- **After more than a month or so without a scan** there may be too many changes to fetch. The scan then asks you to run `installgate update` again.
+- npm's empty `0.0.1-security` packages, which replace removed malware, don't count as a match.
 
 ## The agent guard
 
@@ -41,6 +49,8 @@ In the guard, Jev can ask for your approval but can't refuse a call by itself. I
 ## Privacy
 
 With Jev on, TypeSafe receives code excerpts from scanned packages, the commands your agent runs, and web pages or tool results it reads. Known secret formats are removed first, and in agent commands and results, so is most text that looks like a password or key. Files the agent reads or edits are not sent.
+
+npm receives the names and versions of all scanned packages. OpenSSF's list is searched on your computer, so checking it sends no package names.
 
 Installgate reads only its own `.env`, never one from a project it checks.
 

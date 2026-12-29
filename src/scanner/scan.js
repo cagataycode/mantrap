@@ -2,7 +2,9 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { advisories, fetchPackage, fromLock, packument, parseSpec, resolveTree } from './registry.js';
+import { advisories, fetchPackage, fromLock, packument, parseSpec, REGISTRY, resolveTree } from './registry.js';
+import { lookUp, match } from './openssf.js';
+import { applies } from './versions.js';
 import { inspectPackage } from './package-rules.js';
 import { easePreinstall, inspectHistory } from './history-rules.js';
 import { jevState, viewFor } from './jev-view.js';
@@ -34,22 +36,16 @@ async function jevScore(pkg, { own, ...view }) {
   return p.malicious;
 }
 
-/** Does an advisory range cover this version? When the range is too unusual to read, assume that it does. */
-export function applies(range, version) {
-  const num = (v) => v.split('-')[0].split('.').map(Number);
-  const cmp = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0); return a === b ? 0 : a.includes('-') - b.includes('-') ? (a.includes('-') ? -1 : 1) : a < b ? -1 : 1; };
-  if (typeof range !== 'string') return true;
-  return range.split('||').some((part) => {
-    const tests = [...part.replace(/([<>=]+)\s+/g, '$1').trim().matchAll(/\S+/g)].map(([t]) => /^(<=|>=|<|>|=)?v?(\d[\w.-]*)$/.exec(t));
-    if (tests.some((t) => !t)) return true;
-    return tests.every(([, op = '=', v]) => { const c = cmp(version, v); return { '<': c < 0, '<=': c <= 0, '>': c > 0, '>=': c >= 0, '=': c === 0 }[op]; });
-  });
-}
-
-async function scanOne(pkg, { known, jev, alone }) {
+async function scanOne(pkg, { known, openssf, jev, alone }) {
   const out = { name: pkg.name, version: pkg.version, direct: Boolean(pkg.direct), verdict: 'ok', findings: [] };
   const bad = known?.[pkg.name]?.filter((a) => (alone || applies(a.vulnerable_versions, pkg.version)) && (a.cwe?.includes('CWE-506') || /\bmalware\b|\bmalicious\b/i.test(a.title))) ?? [];
   if (bad.length) out.findings.push({ level: 'block', id: 'known-malware', message: `listed as malware: ${bad[0].title}`, url: bad[0].url });
+  // A hit on OpenSSF's list alone only asks: it has wrongly listed releases of puppeteer and astro.
+  // It covers the public registry, so a private package with the same name is not a match.
+  else if (!pkg.resolved || pkg.resolved.startsWith(`${REGISTRY}/`)) {
+    const hit = match(openssf?.get(pkg.name), pkg.version);
+    if (hit) out.findings.push({ level: 'high', id: 'openssf-malware', message: `on OpenSSF's malware list but not on npm's. That list is sometimes wrong, so read https://osv.dev/vulnerability/${hit.id}`, url: `https://osv.dev/vulnerability/${hit.id}` });
+  }
   let view;
   try {
     const c = await contents(pkg);
@@ -80,18 +76,20 @@ export async function scanPackages(pkgs, { jev = Boolean(backend()), limit = 150
   const report = { verdict: 'ok', packages: [], problems: [], jev };
   if (pkgs.length > limit) report.problems.push(`only the first ${limit} of ${pkgs.length} packages were scanned`);
   const todo = pkgs.slice(0, limit);
-  let known;
-  try { known = await advisories(todo); } catch { report.problems.push("npm's malware list could not be reached"); }
+  const [known, openssf] = await Promise.all([advisories(todo).catch(() => null), lookUp(todo)]);
+  if (!known) report.problems.push("npm's malware list could not be reached");
+  if (openssf.problem) report.problems.push(openssf.problem);
   const count = {};
   for (const p of todo) count[p.name] = (count[p.name] ?? 0) + 1;
   const queue = [...todo];
   await Promise.all(Array.from({ length: 12 }, async () => {
-    while (queue.length) { const p = queue.shift(); report.packages.push(await scanOne(p, { known, jev, alone: count[p.name] === 1 })); }
+    while (queue.length) { const p = queue.shift(); report.packages.push(await scanOne(p, { known, openssf: openssf.hits, jev, alone: count[p.name] === 1 })); }
   }));
   for (const p of report.packages) report.verdict = worst(report.verdict, p.verdict);
   if (report.problems.length) report.verdict = worst(report.verdict, 'review');
   const silent = report.packages.filter((p) => p.jev === null).length;
-  if (silent) report.note = `Jev did not answer for ${silent} packages (${jevError.last}), so those were checked with fixed rules only.`;
+  const notes = [openssf.note, silent && `Jev did not answer for ${silent} packages (${jevError.last}), so those were checked with fixed rules only.`].filter(Boolean);
+  if (notes.length) report.note = notes.join(' ');
   record(report.packages.flatMap((p) => p.findings.map((f) => ({ source, package: `${p.name}@${p.version}`, verdict: p.verdict, ...f }))));
   return report;
 }

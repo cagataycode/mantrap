@@ -12,6 +12,12 @@ You need Node 20.12 or newer. There is nothing to install. To use Jev, put your 
 TYPESAFE_API_KEY=your-key
 ```
 
+To check OpenSSF's malware list as well as npm's, download it once (about 50 MB). Scans then keep it up to date:
+
+```sh
+node bin/installgate.js update
+```
+
 ## Scan
 
 ```sh
@@ -32,7 +38,7 @@ node ~/projects/installgate/bin/installgate.js unhook    # turn off
 
 ## Other commands
 
-- `status` shows whether Jev is on.
+- `status` shows whether Jev is on, and when OpenSSF's list was last checked.
 - `report` prints every finding so far. They are stored in `~/.installgate/findings.jsonl`.
 
 ## Read more

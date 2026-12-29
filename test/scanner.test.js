@@ -6,7 +6,7 @@ import { easePreinstall, inspectHistory } from '../src/scanner/history-rules.js'
 import { lookalike } from '../src/scanner/lookalike.js';
 import { ruleVerdict, withJev } from '../src/scanner/verdict.js';
 import { parseSpec, fromLock } from '../src/scanner/registry.js';
-import { applies } from '../src/scanner/scan.js';
+import { applies } from '../src/scanner/versions.js';
 import { tarball } from './helpers.js';
 
 // These samples are inert text. No test runs them, and every address is reserved for examples.
