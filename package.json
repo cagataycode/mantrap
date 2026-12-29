@@ -1,0 +1,11 @@
+{
+  "name": "installgate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scans npm packages before a coding agent installs them, and checks what the agent reads and runs.",
+  "type": "module",
+  "bin": { "installgate": "bin/installgate.js" },
+  "engines": { "node": ">=20.12" },
+  "scripts": { "test": "node --test test/*.test.js", "eval": "node eval/run.js" },
+  "license": "MIT"
+}
