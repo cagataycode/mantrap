@@ -8,6 +8,8 @@ import { CREDENTIAL_PATHS, EXFIL_HOST, HIDDEN_TEXT, around, findInjection, redac
 import { lookalike } from './lookalike.js';
 import {
   CODE, MAX_FILE, NETWORK, PROCESS, ENV_ALL, ENV_DUMP, HOST_INFO, RAW_IP, EXFIL_INBOX, SECRETS_WORKFLOW, SPREAD_LOOP, CLOUD_META, DECODE_RUN, PIPE_SHELL, RUN_TEXT, FETCHING, SHELL_SEND, PERSIST, REVERSE_SHELL, AGENT_ABUSE, SELF_SPREAD, REPO_TAKEOVER, CRYPTO_SWAP, CLIPBOARD, TEST_FILE,
+  PUBLISH_CALL, WRITE_MANIFEST, GLOBAL_REQUIRE, PACKED, DECODES, EVALS, SYSTEM_USERS, SENDS, HIDDEN_NAMES, PROGRAM_URL, STARTS,
+  LOGIN_FILES, RUN_REPLY, NO_CERT_CHECK, SHELL_TEXT,
 } from './patterns.js';
 
 function obfuscated(text) {
@@ -20,9 +22,37 @@ function obfuscated(text) {
   if (/while\s*\(\s*!!\s*\[\]\s*\)/.test(text) && /\[?['"]?push['"]?\]?\s*\(\s*\w[\w$\u0080-\uFFFF]*\s*(?:\[['"]shift['"]\]|\.shift)\s*\(\)/u.test(text)) return 'it has the start-up loop of a common obfuscator';
   if (/\beval\s*\(\s*\(?\s*function\b[\s\S]{0,400}fromCharCode/.test(text)) return 'it rebuilds its real code from numbers or shifted letters';
   if (/\b(?:eval|Function)\s*\([\s\S]{0,600}?(?:\b\d{2,3}\s*,\s*){800}/.test(text)) return 'it holds a long list of numbers that it turns into text';
+  if (PACKED.test(text)) return 'its real code is packed into one string and unpacked by eval';
+  if (/(?:\\u00[4-7][0-9a-f]){6}/i.test(text) && text.length < 20_000) return 'plain words are written as character codes';
+  if (/(?:\b\w{1,3}\(\d{2,3}\)\s*\+\s*){20}/.test(text) || /\bexec(?:Sync)?\s*\(\s*Buffer\.from\s*\(\s*\[\s*\d/.test(text)) return 'words are spelled out as numbers';
   // Code pushed far off the right edge of the screen.
   if (/\S[ \t]{200,}[^\s/*][^\n]{80,}/.test(text)) return 'code is pushed far off the side of the screen';
   return null;
+}
+
+/** File text. Browsers also run JavaScript saved as UTF-16, which would slip past every pattern if read as UTF-8. */
+function readText(b) {
+  if (b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString('utf16le');
+  if (b.length > 40 && b[1] === 0 && b[3] === 0 && b[5] === 0 && b[7] === 0 && b[0] && b[2]) return b.toString('utf16le');
+  return b.toString('utf8');
+}
+
+/** Shell commands, module names or addresses that only show once the text is put back together. */
+function hiddenWords(text) {
+  const words = /child_process|rundll32|https?:\/\/|powershell/gi;
+  const joined = text.replace(/(['"])\s*\+\s*\1/g, '');
+  if (joined.length < text.length) {
+    const before = new Set((text.match(words) ?? []).map((w) => w.toLowerCase()));
+    const found = (joined.match(words) ?? []).find((w) => !before.has(w.toLowerCase()));
+    if (found) return text.search(/(['"])\s*\+\s*\1/);
+  }
+  let n = 0;
+  for (const m of text.matchAll(/['"`]([A-Za-z0-9+/]{40,}={0,2})['"`]/g)) {
+    if (++n > 50) break;
+    const plain = Buffer.from(m[1].slice(0, 4000), 'base64').toString('latin1');
+    if (SHELL_TEXT.test(plain) && !/[^\t\r\n\x20-\x7e]/.test(plain.slice(0, 200))) return m.index;
+  }
+  return -1;
 }
 
 const magic = (b) => {
@@ -39,6 +69,7 @@ function installFiles(scripts, files) {
   const reached = new Set();
   const queue = [];
   const add = (path) => {
+    path = path.replace(/\/$/, '');
     for (const p of [path, `${path}.js`, `${path}.cjs`, `${path}.mjs`, `${path}/index.js`]) {
       if (files.has(p) && !reached.has(p)) { reached.add(p); queue.push(p); return; }
     }
@@ -52,6 +83,8 @@ function installFiles(scripts, files) {
     for (const m of text.matchAll(/(?:require\(|from|import\(?|join\(\s*__dirname\s*,|resolve\(\s*__dirname\s*,)\s*['"`]([^'"`\n]+)['"`]/g)) {
       if (m[1].startsWith('.') || m[0].includes('__dirname')) add(posix.normalize(posix.join(posix.dirname(from), m[1])));
     }
+    // Files it starts as separate programs: exec('node other.js'), fork('other.js'). Those paths start at the package folder.
+    for (const m of text.matchAll(/\b(?:exec|execSync|spawn|spawnSync|fork)\s*\(\s*['"`](?:node\s+)?([\w./-]+\.[cm]?js)\b/g)) add(posix.normalize(m[1]));
   }
   return reached;
 }
@@ -105,6 +138,9 @@ export function inspectPackage({ name }, { files, links }) {
     if (missing && ![missing, `${missing}.js`, `${missing}/index.js`].some((p) => files.has(posix.normalize(p.replace(/['"]/g, ''))))) add('medium', 'install-missing', `the ${hook} script runs a file that isn't in the package`, 'package.json', cmd, 0);
   }
 
+  // From GuardDog. Almost no normal package runs its own code this early. Checks for the right package manager are fine.
+  if (live.preinstall && !native && !/^\s*(?:npx\s+(?:-y\s+|--yes\s+)?)?only-allow\s+\w+\s*$/.test(live.preinstall)) add('high', 'preinstall-script', 'runs its own code before it is installed, which normal packages rarely do', 'package.json', live.preinstall, 0);
+
   for (const [dep, range] of Object.entries({ ...manifest.dependencies, ...manifest.optionalDependencies })) {
     if (typeof range === 'string' && /^(?:https?:|git|ssh:|[\w-]+\/[\w.-]+(?:#|$))/.test(range)) {
       add(/^https?:/.test(range) && !/github\.com|gitlab\.com|codeload/.test(range) ? 'high' : 'medium', 'off-registry-dep', `depends on code from outside npm: ${visible(dep)} from ${visible(redact(range)).slice(0, 120)}`, 'package.json');
@@ -130,7 +166,7 @@ export function inspectPackage({ name }, { files, links }) {
     if (/\.d\.[cm]?ts$/.test(file)) continue;
     if (data.length > MAX_FILE) { add('medium', 'too-large', 'code file is too large to scan', file); continue; }
     scanned++;
-    const text = data.toString('utf8');
+    const text = readText(data);
     const quiet = TEST_FILE.test(file) && !inInstall;
     const at = (re) => text.search(re);
     const has = (re) => re.test(text);
@@ -162,6 +198,9 @@ export function inspectPackage({ name }, { files, links }) {
     else if (has(ENV_ALL)) add('info', 'env-all', 'reads all environment variables', file);
     const hostBits = new Set((text.match(HOST_INFO) ?? []).map((s) => s.replace(/\s*\($/, '')));
     if (inInstall && net && hostBits.size >= 2) add('high', 'machine-report', `install code reads machine details (${[...hostBits].slice(0, 4).join(', ')}) and uses the network`, file, text, at(HOST_INFO));
+    // Some signs only mean something in a small file, where the rest of the code can't explain them.
+    const tiny = text.length < 20_000;
+    if (!inInstall && !quiet && tiny && has(SENDS) && hostBits.size >= 2) add('high', 'machine-report', `reads machine details (${[...hostBits].slice(0, 4).join(', ')}) and uses the network`, file, text, at(HOST_INFO));
     if (inInstall && net && proc) add('info', 'install-net-exec', 'install code uses the network and starts other programs', file);
     if (small && net && has(FETCHING) && near(RUN_TEXT, FETCHING, 1500)) add(L('block', 'high'), 'remote-code', 'downloads text and runs it as code', file, text, at(RUN_TEXT));
     if (has(SHELL_SEND)) add(inInstall ? (/\$\(|`[^`]*`|whoami|hostname|\benv\b|\/etc\/passwd/.test(text.slice(at(SHELL_SEND), at(SHELL_SEND) + 600)) ? 'block' : 'high') : quiet || !small ? 'info' : 'medium', 'shell-send', 'starts a shell command that contacts the network', file, text, at(SHELL_SEND));
@@ -179,6 +218,19 @@ export function inspectPackage({ name }, { files, links }) {
     if (has(REPO_TAKEOVER) && net) add(L('block', has(SECRETS_WORKFLOW) ? 'high' : small ? 'medium' : 'info'), 'repo-takeover', 'touches GitHub workflows or searches for secrets, and uses the network', file, text, at(REPO_TAKEOVER));
     if (has(CLIPBOARD) && net) add(L('high', 'info'), 'clipboard', 'reads the clipboard and uses the network', file, text, at(CLIPBOARD));
     if (has(CRYPTO_SWAP) && /XMLHttpRequest\.prototype|window\.fetch\s*=/.test(text)) add('high', 'wallet-hook', 'intercepts web requests and crypto wallet calls', file, text, at(CRYPTO_SWAP));
+    if (has(PUBLISH_CALL) && has(WRITE_MANIFEST) && has(STARTS)) add(L('block', 'high'), 'self-copy', 'rewrites its own package.json and publishes itself to npm', file, text, at(PUBLISH_CALL));
+    if (has(GLOBAL_REQUIRE)) add(quiet ? 'info' : 'high', 'hidden-names', 'hides how it loads other code', file, text, at(GLOBAL_REQUIRE));
+    else if (has(HIDDEN_NAMES)) add(L('block', 'high'), 'hidden-names', 'hides the names of modules or addresses it uses', file, text, at(HIDDEN_NAMES));
+    else if (tiny) {
+      const pieces = hiddenWords(text);
+      if (pieces !== -1) add(quiet ? 'info' : 'high', 'hidden-names', 'hides commands, modules or addresses in pieces or code', file, text, pieces);
+    }
+    if (has(LOGIN_FILES)) add(L('high', 'info'), 'login-files', 'can make itself start when you sign in', file, text, at(LOGIN_FILES));
+    if (tiny && has(RUN_REPLY) && has(SENDS) && proc) add(L('block', 'high'), 'remote-command', 'runs what a server sends back as a command', file, text, at(RUN_REPLY));
+    if (inInstall && has(NO_CERT_CHECK)) add('medium', 'no-cert-check', 'install code stops checking who it is talking to', file, text, at(NO_CERT_CHECK));
+    if (has(PROGRAM_URL) && has(STARTS) && (inInstall || tiny)) add(quiet ? 'info' : 'high', 'program-download', 'links to a Windows program and can start programs', file, text, at(PROGRAM_URL));
+    if (tiny && has(SYSTEM_USERS) && has(SENDS)) add(quiet ? 'info' : 'high', 'system-users', 'reads the list of user accounts and uses the network', file, text, at(SYSTEM_USERS));
+    if (tiny && has(EVALS) && has(DECODES)) add(quiet ? 'info' : 'high', 'decode-and-eval', 'decodes text and builds code from text', file, text, at(EVALS));
   }
   if (files.size <= 2 && !scanned) add('medium', 'empty', 'an empty package, often used to hold a name');
   else if (!scanned && commands.length === 0) add('info', 'no-code', 'contains no code that this scanner reads');
