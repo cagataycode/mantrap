@@ -41,7 +41,7 @@ export function shellFindings(line, cwd = process.cwd()) {
   const out = [];
   const deny = (id, message) => out.push({ level: 'block', id, message });
   const warn = (id, message) => out.push({ level: 'high', id, message });
-  if (/\$env:|\b[A-Z]:\\|\bGet-Content\b/i.test(line)) line = line.replace(/\\/g, '/'); // Windows paths
+  if (/\$env:|\b[A-Z][:]\\|\bGet-Content\b/i.test(line)) line = line.replace(/\\/g, '/'); // Windows paths
   const cmds = commands(line);
   cmds.forEach(({ words, sep }, i) => {
     const [prog, ...args] = words;

@@ -5,7 +5,7 @@ import { findSecrets, redact } from '../shared/text.js';
 export const SECRET_FILE = /(?:^|[\/\\:])(?:\.env(?:rc|\*)?|\.env\.(?!(?:example|sample|template|dist|defaults?|schema|test|ci)\b)[\w.*-]+|\.?secrets?\.(?:ya?ml|json|toml|env|ini)|credentials(?:\.(?:json|csv|ya?ml))?|service[-_]?account[\w-]*\.json|[\w.-]*(?:key|priv)[\w.-]*\.pem|(?:private|server|tls|ssl)[\w.-]*\.key)$/i;
 
 // Lengths are limited so that a huge or hostile text can't stall the guard.
-const NAME = String.raw`(?<![\w-]{40})[\w-]{0,40}?(?:secret|token|passw(?:or)?d|passwd|pwd|_pass|api[_-]?key|(?:access|private|signing|admin|auth|encryption)[_-]?key|credential|authorization|service[_-]auth|cookie)[\w-]{0,40}`;
+const NAME = String.raw`(?<!(?:\w|-){40})[\w-]{0,40}?(?:secret|token|passw(?:or)?d|passwd|pwd|_pass|api[_-]?key|(?:access|private|signing|admin|auth|encryption)[_-]?key|credential|authorization|service[_-]auth|cookie)[\w-]{0,40}`;
 const VALUE = String.raw`(?<value>[^\s"'${'`'},;<>(){}\[\]\\]{10,500})`;
 const LIKELY = [
   new RegExp(String.raw`(?<name>${NAME})\\?["']?\s{0,20}(?::=|=>|[:=])\s{0,20}[brf]?\\?["'${'`'}]?(?:(?:Bearer|Basic|Token)\s+)?${VALUE}`, 'gi'),
