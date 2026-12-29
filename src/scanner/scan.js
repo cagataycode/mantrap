@@ -38,7 +38,8 @@ async function jevScore(pkg, { own, ...view }) {
 
 async function scanOne(pkg, { known, openssf, jev, alone }) {
   const out = { name: pkg.name, version: pkg.version, direct: Boolean(pkg.direct), verdict: 'ok', findings: [] };
-  const bad = known?.[pkg.name]?.filter((a) => (alone || applies(a.vulnerable_versions, pkg.version)) && (a.cwe?.includes('CWE-506') || /\bmalware\b|\bmalicious\b/i.test(a.title))) ?? [];
+  const listed = known && Object.hasOwn(known, pkg.name) ? known[pkg.name] : [];
+  const bad = listed.filter((a) => (alone || applies(a.vulnerable_versions, pkg.version)) && (a.cwe?.includes('CWE-506') || /\bmalware\b|\bmalicious\b/i.test(a.title)));
   if (bad.length) out.findings.push({ level: 'block', id: 'known-malware', message: `listed as malware: ${bad[0].title}`, url: bad[0].url });
   // A hit on OpenSSF's list alone only asks: it has wrongly listed releases of puppeteer and astro.
   // It covers the public registry, so a private package with the same name is not a match.

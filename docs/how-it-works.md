@@ -42,7 +42,7 @@ Jev can raise a verdict. It can clear one only when no strong rule matched.
 
 Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, and scripts written earlier in the same command. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
 
-The guard knows about 190 kinds of key and token, most of them from [Gitleaks](https://github.com/gitleaks/gitleaks) (see `THIRD_PARTY_LICENSES.md`). It also finds passwords by the name next to them, in code, `.env`, JSON, YAML, XML, Apple settings files and SQL `INSERT` rows. The package scanner uses only its own short list.
+The guard knows about 190 kinds of key and token, most of them from [Gitleaks](https://github.com/gitleaks/gitleaks) (see `THIRD_PARTY_NOTICES.md`). It also finds passwords by the name next to them, in code, `.env`, JSON, YAML, XML, Apple settings files and SQL `INSERT` rows. The package scanner uses only its own short list.
 
 In the guard, Jev can ask for your approval but can't refuse a call by itself. If the guard's check fails, it asks you.
 

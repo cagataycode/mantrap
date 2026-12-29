@@ -45,7 +45,7 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
     const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || /\bgit\b[^\n;|&]*\b(?:push|remote\s+(?:add|set-url))\b/.test(line) || installs(line).length > 0;
     if (recent.length && reaches) warn('after-untrusted', `the agent recently read text that tries to give it orders (from ${visible(recent.at(-1).source)}), and this command reaches the network`);
     if (on && started.some((c) => !onlyReads(c)) && !findings.some((f) => f.level === 'block')) {
-      const p = await jev({ tool, command: shorten(redactAll(line)), untrusted_content: recent.map((u) => u.excerpt) }, ACTION_QUESTIONS);
+      const p = await jev({ tool, command: shorten(redactAll(line)), untrusted_content: recent.map((u) => (u.outside ? u.excerpt : 'A local file held text that may be trying to direct the agent.')) }, ACTION_QUESTIONS);
       if (p?.destructive >= JEV_ASK) warn('jev-destructive', `Jev thinks this is hard to undo (${Math.round(p.destructive * 100)}%)`);
       if (p?.leaks >= JEV_ASK) warn('jev-leak', `Jev thinks this sends private data out (${Math.round(p.leaks * 100)}%)`);
       if (p?.exposes >= JEV_ASK) warn('jev-exposes', `Jev thinks this weakens this machine's security (${Math.round(p.exposes * 100)}%)`);

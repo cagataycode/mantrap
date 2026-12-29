@@ -1,5 +1,5 @@
 // Secret formats from Gitleaks (https://github.com/gitleaks/gitleaks), commit 5f6ec56cfa6f.
-// Copyright (c) 2019 Zachary Rice, MIT License: see THIRD_PARTY_LICENSES.md.
+// Copyright (c) 2019 Zachary Rice, MIT License: see THIRD_PARTY_NOTICES.md.
 // Made by eval/make-secret-formats.js, which also lists the rules left out. Change that script, not this file.
 
 // Tokens with a shape of their own: [name, words to look for first, lowest randomness, pattern].

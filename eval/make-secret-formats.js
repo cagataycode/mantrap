@@ -110,7 +110,7 @@ for (const block of readFileSync(join(clone, 'config/gitleaks.toml'), 'utf8').sp
 if (skipped.size) throw new Error(`no longer in Gitleaks: ${[...skipped].join(', ')}`);
 
 console.log(`// Secret formats from Gitleaks (https://github.com/gitleaks/gitleaks), commit ${commit.slice(0, 12)}.
-// Copyright (c) 2019 Zachary Rice, MIT License: see THIRD_PARTY_LICENSES.md.
+// Copyright (c) 2019 Zachary Rice, MIT License: see THIRD_PARTY_NOTICES.md.
 // Made by eval/make-secret-formats.js, which also lists the rules left out. Change that script, not this file.
 
 // Tokens with a shape of their own: [name, words to look for first, lowest randomness, pattern].

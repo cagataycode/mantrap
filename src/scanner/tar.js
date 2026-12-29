@@ -31,8 +31,8 @@ function paxPath(data) {
   return path;
 }
 
-export function readTarball(gz) {
-  const buf = gunzipSync(gz, { maxOutputLength: MAX_UNPACKED });
+export function readTarball(gz, max = MAX_UNPACKED) {
+  const buf = gunzipSync(gz, { maxOutputLength: max });
   const files = new Map();
   const links = [];
   let off = 0, nextName = null;

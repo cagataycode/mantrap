@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hookRun } from '../src/cli/hook-run.js';
 import { setHook } from '../src/cli/hook-settings.js';
+import { localModel } from '../src/cli/local-model.js';
 import { report } from '../src/cli/report.js';
 import { scan } from '../src/cli/scan.js';
 import { update } from '../src/cli/update.js';
@@ -20,6 +21,7 @@ const HELP = `installgate checks npm packages before they are installed, and wha
       --all                       list every finding, including minor ones
   installgate hook [--user]       turn on the guard for Claude Code in this project (or everywhere)
   installgate unhook [--user]     turn it off
+  installgate local-model         an optional model that checks local files on this machine (install, remove, status)
   installgate report              every finding so far, as Markdown
   installgate update              download OpenSSF's malware list (about 50 MB, needed once)
   installgate status              show whether Jev is on, and the age of that list
@@ -37,6 +39,7 @@ const run = {
   hook: () => setHook(true, options),
   unhook: () => setHook(false, options),
   'hook-run': hookRun,
+  'local-model': () => localModel(options),
   report,
   update,
   status,
