@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const run = promisify(execFile);
 import { inspectPackage } from '../src/scanner/package-rules.js';
-import { inspectHistory } from '../src/scanner/history-rules.js';
+import { easePreinstall, inspectHistory } from '../src/scanner/history-rules.js';
 import { jevState, viewFor } from '../src/scanner/jev-view.js';
 import { ruleVerdict } from '../src/scanner/verdict.js';
 import { packument, fetchPackage } from '../src/scanner/registry.js';
@@ -25,14 +25,14 @@ async function sample(zip) {
 
 async function one(item) {
   try {
-    let pkg, content, history = [];
+    let pkg, content, doc, history = [];
     if (kind === 'mal') {
       const parts = item.split('/samples/npm/')[1].split('/');
       pkg = { name: parts[1].replace(/^@([^@]+)@/, '@$1/'), version: parts[2] };
       content = await sample(item);
       if (!content.files.has('package.json')) return rows.push({ item, skip: 'no package.json' });
     } else {
-      const doc = await packument(item);
+      doc = await packument(item);
       const version = doc['dist-tags'].latest;
       pkg = { name: item, version };
       const d = doc.versions[version].dist;
@@ -40,8 +40,10 @@ async function one(item) {
       history = inspectHistory(pkg, doc);
     }
     const r = inspectPackage(pkg, content);
-    const findings = [...r.findings, ...history];
-    rows.push({ item: kind === 'mal' ? item.split('/samples/npm/')[1] : `${item}@${pkg.version}`, verdict: ruleVerdict(findings), noHistory: ruleVerdict(r.findings), findings, state: jevState(pkg, viewFor(content, r), r.findings) });
+    const findings = [...r.findings, ...history], noHistory = ruleVerdict(r.findings);
+    const state = jevState(pkg, viewFor(content, r), r.findings);
+    if (doc) easePreinstall(findings, pkg, doc);
+    rows.push({ item: kind === 'mal' ? item.split('/samples/npm/')[1] : `${item}@${pkg.version}`, verdict: ruleVerdict(findings), noHistory, findings, state });
   } catch (e) { rows.push({ item, skip: e.message.slice(0, 200) }); }
 }
 const queue = [...items];

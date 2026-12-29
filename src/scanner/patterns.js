@@ -29,3 +29,31 @@ export const REPO_TAKEOVER = /\.github\/workflows\/[^'"\s]*\.ya?ml|trufflehog|\/
 export const CRYPTO_SWAP = /window\.ethereum|eth_sendTransaction|\bsolana\b[^\n]{0,40}signTransaction/;
 export const CLIPBOARD = /\bpbpaste\b|clipboardy|Get-Clipboard|xclip\s/;
 export const TEST_FILE = /(?:^|\/)(?:tests?|__tests__|fixtures?|examples?|docs?|specs?|benchmarks?)\/|\.(?:test|spec)\.|\.d\.[cm]?ts$/i;
+
+// The patterns below come from GuardDog by Datadog (Apache-2.0) and were changed for JavaScript and for fewer
+// false alarms. See THIRD_PARTY_NOTICES.md.
+
+// Publishes to npm and rewrites its own package.json, as packages that copy themselves do.
+export const PUBLISH_CALL = /['"`]\s*(?:npm|yarn|pnpm)\s+publish\b/;
+export const WRITE_MANIFEST = /\b(?:writeFile(?:Sync)?|writeJson(?:Sync)?|outputJson(?:Sync)?)\s*\(\s*[^)\n]{0,60}package(?:-lock)?\.json/;
+// Stores require under a short global name, so that searches for require() miss it.
+export const GLOBAL_REQUIRE = /global\s*\[\s*['"][\w$!]{1,6}['"]\s*\]\s*=\s*require\b/;
+// Code packed into one long string and unpacked by eval.
+export const PACKED = /\beval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\b|\beval\s*\(\s*['"`]\(function\s+[\w$]+\([\w$]+\)\s*\{[^\n]{0,200}\.toString\(\)/;
+export const DECODES = /\batob\s*\(|Buffer\s*\.\s*from\s*\([^)\n]{0,200},\s*['"](?:base64|hex)['"]/;
+export const EVALS = /(?<![\w$.])eval\s*\(|\bnew\s+Function\s*\(/;
+export const SYSTEM_USERS = /\/etc\/(?:passwd|shadow)\b/;
+export const SENDS = /\bfetch\s*\(|\baxios\b|\bhttps?\s*\.\s*(?:get|request)\s*\(|\bdns\w*\s*\.\s*(?:lookup|resolve)/;
+
+// Adds itself to the files or folders that run when a person signs in.
+export const LOGIN_FILES = />>\s*[^\s'"`]{0,80}\.(?:bashrc|zshrc|bash_profile|profile)\b|appendFile\w*\s*\([^)\n]{0,120}\.(?:bashrc|zshrc|bash_profile|profile)\b|Start Menu[\\/]{1,2}Programs[\\/]{1,2}Startup|\.config\/autostart\//i;
+
+// Our own additions.
+// Module names and addresses written in hex or base64: child_process, require, axios, http(s)://
+export const HIDDEN_NAMES = /['"`](?:6368696c645f70726f63657373|72657175697265|6178696f73|687474703a2f2f|68747470733a2f2f)[0-9a-f]*['"`]|['"`](?:Y2hpbGRfcHJvY2Vzcw==|cmVxdWlyZQ==|bm9kZTpjaGlsZF9wcm9jZXNz)['"`]/i;
+export const PROGRAM_URL = /https?:\/\/[^\s'"`]{1,300}\.(?:exe|scr|bat|lnk|msi|vbs|pif)\b/i;
+export const STARTS = /\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync)\s*\(|child_process/;
+// Runs what a server answered as a shell command: exec(JSON.parse(data)...), exec(res.data)
+export const RUN_REPLY = /(?<![\w$.])exec(?:Sync)?\s*\(\s*(?:JSON\.parse\s*\(|Buffer\.concat\s*\(|(?:data|body|chunk|response|reply|stdout)\b|res(?:ponse)?\.data\b)/;
+export const NO_CERT_CHECK = /NODE_TLS_REJECT_UNAUTHORIZED['"]?\s*\]?\s*=\s*['"]?0/;
+export const SHELL_TEXT = /\b(?:curl|wget)\s+(?:-|https?:)|\/bin\/(?:ba)?sh\b|\bpowershell\b|\bchmod\s+\+x|child_process|stratum\+tcp/i;

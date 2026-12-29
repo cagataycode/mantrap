@@ -4,13 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { advisories, fetchPackage, fromLock, packument, parseSpec, resolveTree } from './registry.js';
 import { inspectPackage } from './package-rules.js';
-import { inspectHistory } from './history-rules.js';
+import { easePreinstall, inspectHistory } from './history-rules.js';
 import { jevState, viewFor } from './jev-view.js';
 import { ruleVerdict, withJev, worst } from './verdict.js';
 import { ask, backend, jevError, PACKAGE_QUESTIONS } from '../shared/jev.js';
 import { readJson, writeJson, record } from '../shared/store.js';
 
-const RULES = 6; // raise when the rules change, so old cached results are not reused
+const RULES = 7; // raise when the rules change, so old cached results are not reused
 
 async function contents(pkg) {
   const key = createHash('sha256').update(`${RULES}|${pkg.name}|${pkg.version}|${pkg.integrity}`).digest('hex');
@@ -61,6 +61,7 @@ async function scanOne(pkg, { known, jev, alone }) {
     try {
       const doc = await packument(pkg.name);
       out.findings.push(...inspectHistory(pkg, doc));
+      easePreinstall(out.findings, pkg, doc);
       // A near-copy of a popular name is worth a question when the package has little history of its own.
       const twin = out.findings.find((f) => f.id === 'lookalike');
       if (twin && pkg.direct && Object.keys(doc.versions).length <= 15) twin.level = 'high';
