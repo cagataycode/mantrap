@@ -40,6 +40,20 @@ This malware is easier to spot than Datadog's hijacked packages: it is mostly sm
 
 Hiding package names and descriptions barely changed its answers. Adding a comment that claimed the code was safe didn't help the malware either. These were simple attempts, and a determined attacker could do better.
 
+### Malware lists
+
+This checks whether each package version is on a list, without reading its code. A real scan does both.
+
+| Test set | Packages | npm's list | npm's or OpenSSF's |
+| --- | --- | --- | --- |
+| Hijacked packages (Datadog, both groups) | 300 | 247 | **288** |
+| Published as malware (Datadog, both groups) | 300 | 200 | **268** |
+| NPMAnalysis malware | 500 | 249 | **285** |
+
+- **False hits:** none of the 804 popular packages in our own lists matched at their current version. Of 23,003 widely used names from [npm-high-impact](https://github.com/wooorm/npm-high-impact), 4 did, and all 4 are listed as token-reward spam.
+- **These catch rates are flattering:** the lists and the test sets partly share sources, and the packages have been known for a long time.
+- **Why OpenSSF's list only asks:** it had withdrawn 331 npm reports by 2026-12-29, including ones for react, react-router-dom, puppeteer, astro and supabase. Another likely mistake, `aligntrue`, is still listed.
+
 ## Agent guard
 
 Each example was run through the real guard. "Caught" means that it refused, asked you, or warned the agent.
@@ -77,7 +91,7 @@ Each example was run through the real guard. "Caught" means that it refused, ask
 - An OK does not prove that a package is safe.
 - The first test's malware comes from [Datadog's dataset](https://github.com/DataDog/malicious-software-packages-dataset), found largely by one tool.
 - Known malware may have been part of what Jev learned from. New attacks could be harder.
-- npm's own malware list was not used in the test. Real scans check it.
+- The malware lists were not used in the accuracy tables. Real scans check them.
 - esbuild and next were left out, because they had been used to fix false alarms.
 - Dependencies need a higher Jev score to be flagged (0.7, not the 0.4 used above). At 0.7, Jev alone caught 154 hijacked packages and 117 published as malware, and flagged no popular ones.
 - The guard has not been measured in a live Claude Code session.
