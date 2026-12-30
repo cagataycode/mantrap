@@ -11,8 +11,9 @@ import { jevState, viewFor } from './jev-view.js';
 import { ruleVerdict, withJev, worst } from './verdict.js';
 import { ask, backend, jevError, PACKAGE_QUESTIONS } from '../shared/jev.js';
 import { readJson, writeJson, record } from '../shared/store.js';
+import { visible } from '../shared/text.js';
 
-const RULES = 7; // raise when the rules change, so old cached results are not reused
+const RULES = 8; // raise when the rules change, so old cached results are not reused
 
 async function contents(pkg) {
   const key = createHash('sha256').update(`${RULES}|${pkg.name}|${pkg.version}|${pkg.integrity}`).digest('hex');
@@ -36,10 +37,13 @@ async function jevScore(pkg, { own, ...view }) {
   return p.malicious;
 }
 
+// npm marks malware with CWE-506. Titles are only a fallback: "via a malicious certificate" describes an ordinary bug.
+const isMalware = (a) => a.cwe?.includes('CWE-506') || /^(?:embedded )?(?:malware|malicious (?:code|packages?|versions?)) in\b|\b(?:is|contains) malware\b/i.test(a.title);
+
 async function scanOne(pkg, { known, openssf, jev, alone }) {
   const out = { name: pkg.name, version: pkg.version, direct: Boolean(pkg.direct), verdict: 'ok', findings: [] };
   const listed = known && Object.hasOwn(known, pkg.name) ? known[pkg.name] : [];
-  const bad = listed.filter((a) => (alone || applies(a.vulnerable_versions, pkg.version)) && (a.cwe?.includes('CWE-506') || /\bmalware\b|\bmalicious\b/i.test(a.title)));
+  const bad = listed.filter((a) => (alone || applies(a.vulnerable_versions, pkg.version)) && isMalware(a));
   if (bad.length) out.findings.push({ level: 'block', id: 'known-malware', message: `listed as malware: ${bad[0].title}`, url: bad[0].url });
   // A hit on OpenSSF's list alone only asks: it has wrongly listed releases of puppeteer and astro.
   // It covers the public registry, so a private package with the same name is not a match.
@@ -47,6 +51,7 @@ async function scanOne(pkg, { known, openssf, jev, alone }) {
     const hit = match(openssf?.get(pkg.name), pkg.version);
     if (hit) out.findings.push({ level: 'high', id: 'openssf-malware', message: `on OpenSSF's malware list but not on npm's. That list is sometimes wrong, so read https://osv.dev/vulnerability/${hit.id}`, url: `https://osv.dev/vulnerability/${hit.id}` });
   }
+  if (pkg.claims) out.findings.push({ level: 'high', id: 'lock-mismatch', message: `the lock file calls this ${visible(pkg.claims)}, but its download address does not match that` });
   let view;
   try {
     const c = await contents(pkg);
@@ -100,7 +105,7 @@ export async function scanSpecs(specs, opts) {
   const dependencies = {}, problems = [];
   for (const s of specs) {
     const p = parseSpec(s);
-    if (p.kind === 'registry') dependencies[p.name] = p.range;
+    if (p.kind === 'registry') dependencies[p.alias ?? p.name] = p.alias ? `npm:${p.name}@${p.range}` : p.range;
     else if (p.kind === 'remote') problems.push(`${s} comes from outside the npm registry, so it was not scanned`);
   }
   const pkgs = Object.keys(dependencies).length ? await resolveTree({ dependencies }) : [];

@@ -232,7 +232,7 @@ Some checks in `src/scanner/patterns.js` and `src/scanner/package-rules.js` are 
 
 ## Gitleaks
 
-The patterns in `src/guard/secret-formats.js` are adapted from <https://github.com/gitleaks/gitleaks>, commit `5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c`.
+The patterns in `src/guard/secret-formats.js`, and the pattern in `src/guard/secrets.js` that links a service name to the token after it, are adapted from <https://github.com/gitleaks/gitleaks>, commit `5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c`.
 
 ```
 MIT License

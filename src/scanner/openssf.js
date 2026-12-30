@@ -4,7 +4,9 @@ import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { applies } from './versions.js';
 import { eachFile } from './tar.js';
-import { readJson, writeJson } from '../shared/store.js';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { HOME, readJson, writeJson } from '../shared/store.js';
 
 const FULL = 'https://codeload.github.com/ossf/malicious-packages/tar.gz/refs/heads/main';
 const OSV = 'https://osv-vulnerabilities.storage.googleapis.com/npm';
@@ -49,12 +51,22 @@ export function covered({ ranges, versions }) {
   return ['*', ...exact].join(' || ');
 }
 
-/** One line per record: name, id, versions. Null when the record is withdrawn or not about npm. */
-function line(record) {
-  const a = record.affected?.find((x) => x.package?.ecosystem === 'npm');
-  if (!a || record.withdrawn || !ID.test(record.id) || !/^\S+$/.test(a.package.name)) return null;
-  return `${a.package.name}\t${record.id}\t${covered(a)}`;
+/** One line per npm package in a record: name, id, versions. None when the record is withdrawn. */
+function lines(record) {
+  if (record.withdrawn || !ID.test(record.id)) return [];
+  return (record.affected ?? []).filter((a) => a.package?.ecosystem === 'npm' && /^\S+$/.test(a.package.name))
+    .map((a) => `${a.package.name}\t${record.id}\t${covered(a)}`);
 }
+
+/** The local copy: null when there is none, {damaged: true} when it can't be trusted. */
+function load() {
+  const list = readJson(FILE);
+  if (!list) return existsSync(join(HOME, FILE)) ? { damaged: true } : null;
+  const good = Number.isFinite(list.checked) && !Number.isNaN(Date.parse(list.newest)) && list.seen && typeof list.seen === 'object'
+    && typeof list.text === 'string' && list.text.split('\n').every((l) => /^\S+\tMAL-\d{4}-\d+\t[^\t]+$/.test(l));
+  return good ? list : { damaged: true };
+}
+const DAMAGED = "The local copy of OpenSSF's malware list is damaged. Run `installgate update` to download it again.";
 
 /** The newest changes, as [time, id]. The file is sorted, newest first. */
 async function changes(opts) {
@@ -68,17 +80,16 @@ async function changes(opts) {
 export async function download({ fetcher = fetch, now = Date.now(), fewest = FEWEST, ms = 10 * 60_000 } = {}) {
   const opts = { fetcher, signal: AbortSignal.timeout(ms) };
   const newest = (await changes(opts))[0][0]; // read first, so nothing published during the download is missed
-  const lines = [];
+  const all = [];
   const body = Readable.fromWeb((await get(FULL, opts)).body);
   const unzip = createGunzip();
   body.on('error', (e) => unzip.destroy(e));
   await eachFile(body.pipe(unzip), (path) => /^[^/]+\/osv\/malicious\/npm\/.+\.json$/.test(path), (data) => {
-    const l = line(JSON.parse(data.toString('utf8')));
-    if (l) lines.push(l);
+    all.push(...lines(JSON.parse(data.toString('utf8'))));
   });
-  if (lines.length < fewest) throw new Error(`the download held only ${lines.length} records`);
-  writeJson({ checked: now, newest, seen: {}, text: lines.join('\n') }, FILE);
-  return lines.length;
+  if (all.length < fewest) throw new Error(`the download held only ${all.length} records`);
+  writeJson({ checked: now, newest, seen: {}, text: all.join('\n') }, FILE);
+  return all.length;
 }
 
 /** Bring the local copy up to date by fetching only the records that changed. */
@@ -92,8 +103,7 @@ async function refresh(list, now, fetcher, ms) {
   const changed = new Set(todo), added = [];
   await Promise.all(Array.from({ length: 40 }, async () => {
     while (todo.length) {
-      const l = line(await (await get(`${OSV}/${todo.pop()}.json`, opts)).json());
-      if (l) added.push(l);
+      added.push(...lines(await (await get(`${OSV}/${todo.pop()}.json`, opts)).json()));
     }
   }));
   const kept = changed.size ? list.text.split('\n').filter((l) => !changed.has(l.split('\t', 2)[1])) : [list.text];
@@ -105,8 +115,9 @@ async function refresh(list, now, fetcher, ms) {
 /** Look packages up. Refreshes the copy first when it is over an hour old. */
 export async function lookUp(pkgs, { fetcher = fetch, now = Date.now(), ms = 20_000 } = {}) {
   const out = { hits: new Map() };
-  let list = readJson(FILE);
-  if (!list?.text) return { ...out, note: "OpenSSF's malware list has not been downloaded, so only npm's list was checked. Run `installgate update` to add it." };
+  let list = load();
+  if (list?.damaged) return { ...out, problem: DAMAGED };
+  if (!list) return { ...out, note: "OpenSSF's malware list has not been downloaded, so only npm's list was checked. Run `installgate update` to add it." };
   if (!(now - list.checked < HOUR && now >= list.checked)) {
     try { list = await refresh(list, now, fetcher, ms); }
     catch (e) { out.problem = `OpenSSF's malware list could not be brought up to date, so a copy from ${new Date(list.checked).toISOString().slice(0, 16)} was used: ${e.message}`; }
@@ -135,6 +146,7 @@ export function match(records, version) {
 }
 
 export function listStatus() {
-  const list = readJson(FILE);
-  return list?.text ? `OpenSSF's malware list: checked ${new Date(list.checked).toISOString().slice(0, 16)} UTC.` : "OpenSSF's malware list is not downloaded. Run `installgate update` to add it.";
+  const list = load();
+  if (list?.damaged) return DAMAGED;
+  return list ? `OpenSSF's malware list: checked ${new Date(list.checked).toISOString().slice(0, 16)} UTC.` : "OpenSSF's malware list is not downloaded. Run `installgate update` to add it.";
 }
