@@ -8,13 +8,14 @@ import { tarball } from './helpers.js';
 
 // Every answer comes from a fake fetcher, and local files go to a temporary folder.
 process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'mantrap-test-'));
-const { covered, download, lookUp, match } = await import('../src/scanner/openssf.js');
+const { covered, download, lookUp, match, onList } = await import('../src/scanner/openssf.js');
 const { scanPackages } = await import('../src/scanner/scan.js');
 test.after(() => rmSync(process.env.MANTRAP_HOME, { recursive: true, force: true }));
 
 const HOUR = 3600_000, NOW = Date.parse('2026-06-10T12:00:00Z');
 const ALL = { ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }] }] };
 const rec = (n, name, more = {}, top = {}) => ({ id: `MAL-2026-${n}`, affected: [{ package: { ecosystem: 'npm', name }, ...more }], ...top });
+const python = (n, name, more) => ({ id: `MAL-2026-${n}`, affected: [{ package: { ecosystem: 'PyPI', name }, ...more }] });
 const OLD = ['2026-01-01T00:00:00Z', 'GHSA-aaaa-bbbb-cccc'];
 
 let index, records, asked, broken;
@@ -24,7 +25,7 @@ const repo = tarball({
   'osv/malicious/npm/evil/MAL-2026-1.json': JSON.stringify(rec(1, 'evil', { versions: ['1.0.1'] })),
   'osv/malicious/npm/@s/all/MAL-2026-2.json': JSON.stringify(rec(2, '@s/all', ALL)),
   'osv/malicious/npm/constructor/MAL-2026-3.json': JSON.stringify(rec(3, long, ALL)),
-  'osv/malicious/pypi/py/MAL-2026-4.json': JSON.stringify({ ...rec(4, 'py', ALL) }),
+  'osv/malicious/pypi/py/MAL-2026-4.json': JSON.stringify(python(4, 'Py_Evil', { versions: ['1.0', '1.0.post1'] })),
   'osv/withdrawn/npm/react/MAL-2026-5.json': JSON.stringify(rec(5, 'react', ALL, { withdrawn: '2026-01-01T00:00:00Z' })),
 });
 const fetcher = async (url, { headers } = {}) => {
@@ -32,18 +33,29 @@ const fetcher = async (url, { headers } = {}) => {
   if (broken?.test(url)) return new Response('no', { status: 404 });
   if (url.includes('codeload')) return new Response(repo);
   if (url.endsWith('.csv')) { assert.match(headers.range, /^bytes=0-\d+$/); return new Response(index.map((r) => r.join(',') + '\n').join('') + '2025-12', { status: 206 }); }
-  const id = /npm\/(MAL-[\d-]+)\.json$/.exec(url)[1];
+  const id = /(?:npm|PyPI)\/(MAL-[\d-]+)\.json$/.exec(url)[1];
   return new Response(JSON.stringify(records[id]));
 };
 const setUp = () => download({ fetcher, now: NOW, fewest: 1 });
 const find = async (name, now = NOW) => (await lookUp([{ name }], { fetcher, now })).hits.get(name)?.map((r) => r.id);
 
-test('download keeps npm records and drops withdrawn ones', async () => {
-  assert.equal(await setUp(), 3);
+test('download keeps a list for each registry and drops withdrawn records', async () => {
+  assert.deepEqual(await setUp(), { npm: 3, pypi: 1 });
   assert.deepEqual(await find('evil'), ['MAL-2026-1']);
   assert.deepEqual(await find('@s/all'), ['MAL-2026-2']);
   assert.deepEqual(await find(long), ['MAL-2026-3']);
   for (const name of ['react', 'py', 'all', 'evi', 'constructor', '__proto__']) assert.equal(await find(name), undefined);
+});
+test('Python packages are looked up in their own list, under any spelling of the name', async () => {
+  await setUp();
+  const pkg = (name, version) => ({ ecosystem: 'pypi', name, version });
+  const { hits } = await lookUp([pkg('py-evil', '1.0'), { name: 'py-evil' }, pkg('evil', '1.0.1')], { fetcher, now: NOW });
+  assert.deepEqual([...hits.keys()], ['pypi:py-evil']);
+  assert.ok(onList(hits, pkg('py-evil', '1.0')));
+  assert.ok(onList(hits, pkg('py-evil', '1.0.0')));
+  assert.ok(onList(hits, pkg('py-evil', '1.0.post1')));
+  assert.ok(!onList(hits, pkg('py-evil', '1.1')));
+  assert.ok(!onList(hits, { name: 'py-evil', version: '1.0' }));
 });
 test('a broken or too small download keeps the old list', async () => {
   await setUp();

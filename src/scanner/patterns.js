@@ -1,6 +1,6 @@
 // What suspicious code looks like. The rules in package-rules.js decide what each match means.
 
-export const CODE = /\.(?:[cm]?[jt]sx?|sh|bash|py|ps1|bat|cmd|rb|pl)$/i;
+export const CODE = /\.(?:[cm]?[jt]sx?|sh|bash|pyw?|pth|ps1|bat|cmd|rb|pl)$/i;
 export const MAX_FILE = 25 * 1024 * 1024;
 
 export const NETWORK = /\bfetch\s*\(|require\(\s*['"](?:node:)?(?:https?|net|dgram|dns|tls|axios|node-fetch|request|got|undici|ws|socket\.io-client)['"]|from\s*['"](?:node:)?(?:https?|net|dgram|dns|axios|node-fetch|got|undici|ws)['"]|XMLHttpRequest|sendBeacon|new WebSocket|\b(?:curl|wget)\s+-|Invoke-WebRequest|urllib|requests\.(?:get|post)/;
@@ -23,7 +23,7 @@ export const PIPE_SHELL = /\b(?:curl|wget)\b[^\n|;&]{0,300}\|\s*(?:sudo\s+)?(?:b
 // eval itself, and the ways to call it that skip a search for "eval(": (0, eval)(x), globalThis.eval(x)
 const EVAL = String.raw`(?:(?<![\w$.])eval|\(\s{0,9}0\s{0,9},\s{0,9}eval\s{0,9}\)|\b(?:globalThis|global|window|self)\.eval)\s*\(`;
 export const EVAL_CALL = new RegExp(`${EVAL}|\\bnew\\s+Function\\s*\\(`);
-const FUNCTION_TEXT = /(?:new\s+)?\bFunction(?:\.constructor)?\s*\(\s*(?:['"][\w, ]*['"]\s*,\s*)*(?!['"`)])[\w$]|\brunIn(?:This|New)?Context\s*\(\s*[\w$]|\bmodule\._compile\s*\(/;
+const FUNCTION_TEXT = /(?:new\s+)?\bFunction(?:\.constructor)?\s*\(\s*(?:['"][\w, ]*['"]\s*,\s*)*(?!['"`)]|\$\{)[\w$]|\brunIn(?:This|New)?Context\s*\(\s*[\w$]|\bmodule\._compile\s*\(/;
 export const RUN_TEXT = new RegExp(String.raw`${EVAL}\s*(?!['"\x60]|function|require)[\w$]|${FUNCTION_TEXT.source}`);
 export const FETCHING = /require\(\s*['"](?:node:)?https?['"]\s*\)\s*\.\s*(?:get|request)\s*\(|\b(?:axios|got|needle|superagent)(?:\.(?:get|post|request))?\s*\(|\bhttps?\s*\.\s*(?:get|request)\s*\(|\bfetch\s*\(|\brequest(?:\.get)?\s*\(/;
 // A shell command started from code that sends something out or opens a remote shell.

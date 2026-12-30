@@ -1,7 +1,11 @@
 // The scan thread. See run.js.
 import { parentPort, workerData } from 'node:worker_threads';
-import { scanProject, scanSpecs } from './scan.js';
+import { scanProject, scanRequirements, scanSpecs } from './scan.js';
 
 const { job } = workerData;
-try { parentPort.postMessage({ report: job.project ? await scanProject(job.project, job.opts) : await scanSpecs(job.specs, job.opts) }); }
+const scan = () => {
+  if (job.project) return scanProject(job.project, job.opts);
+  return job.requirements ? scanRequirements(job.requirements, job.opts) : scanSpecs(job.specs, job.opts);
+};
+try { parentPort.postMessage({ report: await scan() }); }
 catch (e) { parentPort.postMessage({ error: e.message }); }

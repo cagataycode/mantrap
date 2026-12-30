@@ -3,24 +3,10 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { get, MAX_DOWNLOAD } from './download.js';
 import { readTarball } from './tar.js';
 
 export const REGISTRY = 'https://registry.npmjs.org';
-const MAX_TARBALL = 100 * 1024 * 1024;
-
-async function get(url, opts = {}) {
-  let last;
-  for (let i = 0; i < 3; i++) {
-    try {
-      const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(30_000) });
-      if (res.ok) return res;
-      last = new Error(`${res.status} from ${url}`);
-      if (res.status < 500 && res.status !== 429) break;
-    } catch (e) { last = e; }
-    await new Promise((r) => setTimeout(r, 300 * 2 ** i));
-  }
-  throw last;
-}
 
 /** Split "name@range" into parts, and say whether npm would fetch it from the registry. */
 export function parseSpec(spec) {
@@ -40,9 +26,9 @@ export async function fetchPackage({ resolved, integrity }) {
   if (!resolved?.startsWith(`${REGISTRY}/`)) throw new Error(`not hosted on the npm registry: ${resolved}`);
   if (!integrity) throw new Error('the registry gave no checksum');
   const res = await get(resolved);
-  if (Number(res.headers.get('content-length')) > MAX_TARBALL) throw new Error('package is too large to scan');
+  if (Number(res.headers.get('content-length')) > MAX_DOWNLOAD) throw new Error('package is too large to scan');
   const gz = Buffer.from(await res.arrayBuffer());
-  if (gz.length > MAX_TARBALL) throw new Error('package is too large to scan');
+  if (gz.length > MAX_DOWNLOAD) throw new Error('package is too large to scan');
   const ok = integrity.split(/\s+/).some((part) => {
     const i = part.indexOf('-');
     const alg = part.slice(0, i);
@@ -63,6 +49,21 @@ function fromUrl(resolved) {
   } catch { return {}; }
 }
 
+/** What a lock file entry really installs. `claims` is what the file calls it, when its address says something else. */
+export function identify(listed, listedVersion, resolved) {
+  const real = fromUrl(resolved);
+  const name = real?.name ?? listed, version = real?.version ?? listedVersion;
+  const same = !real || (name === listed && real.name && version === listedVersion?.split('+')[0]);
+  return { name, version, ...(!same && { claims: `${listed}@${listedVersion}` }) };
+}
+
+/** Add the address and checksum that a lock file left out. */
+export async function complete(pkg) {
+  if (pkg.integrity || !pkg.resolved?.startsWith(`${REGISTRY}/`)) return pkg;
+  const { dist } = await (await get(`${REGISTRY}/${pkg.name.replace('/', '%2f')}/${encodeURIComponent(pkg.version)}`)).json();
+  return { ...pkg, resolved: dist.tarball, integrity: dist.integrity ?? `sha1-${Buffer.from(dist.shasum, 'hex').toString('base64')}` };
+}
+
 /** Every package in a package-lock.json, as {name, version, resolved, integrity, direct}. */
 export function fromLock(lock) {
   if (!lock.packages) throw new Error('package-lock.json is too old to read (needs version 2 or 3)');
@@ -72,13 +73,11 @@ export function fromLock(lock) {
   for (const [path, p] of Object.entries(lock.packages)) {
     if (!path.includes('node_modules/') || p.link || p.inBundle) continue;
     const key = path.slice(path.lastIndexOf('node_modules/') + 13);
-    const listed = p.name ?? key, real = fromUrl(p.resolved);
-    const name = real?.name ?? listed, version = real?.version ?? p.version;
-    const same = !real || (name === listed && real.name && version === p.version?.split('+')[0]);
-    const id = [name, version, p.resolved, p.integrity, same].join(' ');
+    const what = identify(p.name ?? key, p.version, p.resolved);
+    const id = [what.name, what.version, p.resolved, p.integrity, what.claims].join(' ');
     if (!seen.has(id)) {
       seen.set(id, {
-        name, version, resolved: p.resolved, integrity: p.integrity, ...(!same && { claims: `${listed}@${p.version}` }),
+        ...what, resolved: p.resolved, integrity: p.integrity,
         direct: path === `node_modules/${key}` && direct.has(key),
       });
     }
