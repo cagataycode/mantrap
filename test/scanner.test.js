@@ -140,7 +140,9 @@ test('history: a preinstall script that has long been there is only noted', () =
 });
 test('Jev can raise a verdict but cannot clear strong evidence', () => {
   const high = [{ level: 'high', id: 'a' }], med = [{ level: 'medium', id: 'a' }, { level: 'medium', id: 'b' }];
-  assert.equal(withJev('block', high, 0), 'block');
+  assert.equal(withJev('block', [{ level: 'block', id: 'env-network' }], 0), 'review');
+  assert.equal(withJev('block', [{ level: 'block', id: 'env-network' }], 0.06), 'block');
+  assert.equal(withJev('block', [{ level: 'block', id: 'known-malware' }], 0), 'block');
   assert.equal(withJev('review', high, 0), 'review');
   assert.equal(withJev('review', med, 0.01), 'ok');
   assert.equal(withJev('ok', [], 0.6), 'review');

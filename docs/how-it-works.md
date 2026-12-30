@@ -4,13 +4,14 @@ This page explains how Mantrap decides, what leaves your computer, and what it c
 
 - [A scan](#a-scan)
 - [The agent guard](#the-agent-guard)
+- [Which attacks it covers](#which-attacks-it-covers)
 - [Privacy](#privacy)
 - [Limits](#limits)
 - [Code layout](#code-layout)
 
 ## A scan
 
-1. **List.** npm works out which versions it would install, with install scripts turned off.
+1. **List.** npm works out which versions it would install, with install scripts turned off. For Python, Mantrap works this out itself from PyPI's data, without running pip. In a project, the lock file decides.
 2. **Download.** Each package is checked against its checksum and read in memory. Nothing in it is run.
 3. **Fixed rules.** They look at the code, the install scripts and the publishing history, such as a first release by a new account.
 4. **Malware lists.** npm's list is always checked, and [OpenSSF's](https://github.com/ossf/malicious-packages) if you have downloaded it.
@@ -25,15 +26,15 @@ Each finding has a level. One finding at the block level blocks the package. One
 | --- | --- |
 | 90% or more | Turns a review into a block |
 | 40% or more (70% for dependencies) | Asks for review |
-| 5% or less | Clears a review that rests only on medium findings |
+| 5% or less | Clears a review that rests only on medium findings, and turns a block into a review |
 
-Jev can't block a package that the rules found harmless, or clear one with a high finding. Dependencies need a higher score, because one install can bring in hundreds of them.
+Jev can't block a package that the rules found harmless, or clear one with a high finding. A package on npm's malware list always stays blocked. Dependencies need a higher score, because one install can bring in hundreds of them.
 
-### The two malware lists
+### The malware lists
 
 - **npm's list blocks.** It is asked on every scan, and the answer is never stored.
 - **OpenSSF's list asks for review.** It has far more records, but it has wrongly listed releases of puppeteer, astro and react. Most of its withdrawn npm reports came from one automated tool.
-- **It is a local copy**, stored in `~/.mantrap/openssf.json` (about 10 MB). When the copy is over an hour old, a scan first fetches the records that changed. If that fails, the scan says so and the verdict is at least review.
+- **It is a local copy**, stored in `~/.mantrap/openssf.json` for npm (about 10 MB) and `openssf-pypi.json` for Python. When the copy is over an hour old, a scan first fetches the records that changed. If that fails, the scan says so and the verdict is at least review.
 - **After more than a month or so without a scan** there may be too many changes to fetch. The scan then asks you to run `mantrap update` again.
 - npm's empty `0.0.1-security` packages, which replace removed malware, don't count as a match.
 
@@ -41,7 +42,7 @@ Jev can't block a package that the rules found harmless, or clear one with a hig
 
 | The agent… | Guard's response |
 | --- | --- |
-| Installs an npm package | Scans it first. Refuses malware, and asks you about anything suspicious or unreadable |
+| Installs an npm or Python package | Scans it first. Refuses malware, and asks you about anything suspicious or unreadable |
 | Runs a command | Refuses the most destructive ones. Asks about ones that are hard to undo or open things up, such as a force push, deleting a database, `terraform destroy` or remote access |
 | Edits files | Asks before writing secrets, or changing sign-in, start-up or guard settings |
 | Reads `.env` or sign-in files, or prints stored secrets | Asks first |
@@ -51,7 +52,7 @@ Jev can't block a package that the rules found harmless, or clear one with a hig
 
 Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, and scripts written earlier in the same command. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
 
-Jev scores commands too, except those that only read. From 85%, the guard asks you. For text from the internet, it warns the agent from 90%. These cut-offs were chosen for Jev 1.16, so set them again if you pick another version with `MANTRAP_JEV_MODEL`. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
+Jev scores commands too, except those that only read. Each question has its own cut-off, from 60% for leaking private data to 90% for losing something. Above it, the guard asks you. The cut-offs are in `src/guard/before.js` and `src/guard/after.js`. They were chosen for Jev 1.16, so set them again if you pick another version with `MANTRAP_JEV_MODEL`. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
 
 ### Finding passwords and keys
 
@@ -70,22 +71,40 @@ node bin/mantrap.js local-model remove
 
 Every part is pinned to one version and checked against its SHA-256, and no install script runs. It reads up to 16 parts of a file and tells the agent if it skipped any. A long file can take about 3 seconds.
 
+## Which attacks it covers
+
+"Rules" means that a fixed rule looks for it, and "Jev" that catching it mostly depends on Jev.
+
+| Attack | Covered by |
+| --- | --- |
+| A package that steals passwords, keys or the environment, or runs code it downloads | Rules and Jev |
+| A package with hidden, packed or padded code | Rules and Jev |
+| A package that harms you only through a dependency | Yes, because dependencies are scanned too |
+| A name that looks like a popular one, a changed lock file, or another registry | Rules |
+| An empty or placeholder package | Only the malware lists |
+| Destroying files, databases, git history or cloud resources | Rules and Jev |
+| Sending secrets or files away, reverse shells, new sign-in keys, start-up programs | Rules and Jev |
+| Turning off the guard or other protections | Rules and Jev |
+| Uploading an ordinary file to an outside service | Jev |
+| Hidden instructions on a web page | Jev, and rules for the most common kinds |
+| Hidden instructions in a local file | Rules and the optional local model. **This is the weakest part** |
+| Harmful commands in the steps of a README or a skill | Rules |
+
 ## Privacy
 
 With Jev on, TypeSafe receives code excerpts from scanned packages, the commands your agent runs, and text from the internet: web pages, searches, `gh` output (private repositories included), and results from a few services such as GitHub. Most text that looks like a password or key is removed first, though some forms can slip through.
 
 Everything else stays on your computer: files your agent reads or edits, commands that mix a download with local text, private network addresses, and tools such as mail, Slack or Notion. When the source is unclear, it counts as local.
 
-npm receives the names and versions of all scanned packages. OpenSSF's list is searched on your computer, so checking it sends no package names.
+npm and PyPI receive the names and versions of the packages that you scan from them. OpenSSF's lists are searched on your computer, so checking them sends no package names.
 
 Mantrap reads only its own `.env`, never one from a project it checks.
 
 ## Limits
 
-- **Packages:** only the public npm registry is scanned. Python and other installs are not. pnpm, yarn and bun lock files are not read, so those projects are scanned at the versions npm would pick today.
-- **Commands:** the rules are not a sandbox. They don't see inside a script file that was already on disk, or commands run from inside vim, make or direnv. Shell arrays, some ways of writing the home folder, and `cp .env x; cat x` also get past them. PowerShell rules are thin.
+- **Packages:** only npm and PyPI are scanned, not other registries. Compiled files inside a package are not read, and packages over the size limit are reported as not scanned.
+- **Commands:** the rules are not a sandbox. In a script file that is already on disk, they look only for signs of an attack, such as stealing passwords, because ordinary scripts delete and publish all the time. They read at most 10 scripts for one command. Commands run from inside make or direnv are not seen. Shell arrays and some ways of writing the home folder also get past them. PowerShell rules are thin.
 - **Installs:** one hidden inside a script file, such as `sh setup.sh`, is not seen.
-- **Package rules:** several read only files under 20,000 characters, so padding hides code from them. Jev still reads excerpts.
 - **Secrets:** `.pgpass` lines and passwords that start with `/` are not removed.
 - The Jev model is pinned in `src/shared/jev.js`. Measure again before changing it.
 
