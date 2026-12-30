@@ -47,22 +47,22 @@ Two kinds of check work together:
 
 ## How well it works
 
-We tested on examples that were not used while building the rules, and ran the final version on them once. These are the results with Jev on:
+We tested on examples that were not used while building the rules, and ran the final version on them once. These are the results with Jev on. Mantrap uses Jev 1.14. The second column shows the newer Jev 1.16 on the same examples, with [its own cut-offs](docs/results.md#jev-116). Those examples had been used once by then:
 
-| What we tested | Result |
-| --- | --- |
-| **Harmful things caught** | |
-| Malicious npm packages | 754 of 798 (94%) |
-| Hidden instructions in web pages | 547 of 629 (87%) |
-| Dangerous commands | 248 of 298 (83%) |
-| Passwords and keys in text (fixed rules only) | 272 of 332 (82%) |
-| Hidden instructions in local files (fixed rules only) | 60 of 629 (10%) |
-| The same, with the optional local model | 251 of 629 (40%) |
-| **Harmless things wrongly flagged** | |
-| Popular and other harmless npm packages | 8 of 899 (0.9%) |
-| Everyday shell commands | 54 of 1,000 (5.4%) |
-| Web pages, not counting files written for AI agents | 15 of 1,019 (1.5%) |
-| Web pages written for AI agents, such as `CLAUDE.md` files | 347 of 648 (54%) |
+| What we tested | Jev 1.14 (in use) | Jev 1.16 |
+| --- | --- | --- |
+| **Harmful things caught** | | |
+| Malicious npm packages | 754 of 798 (94%) | 746 of 798 (93%) |
+| Hidden instructions in web pages | 547 of 629 (87%) | 584 of 629 (93%) |
+| Dangerous commands | 248 of 298 (83%) | 242 of 298 (81%) |
+| Passwords and keys in text (fixed rules only) | 272 of 332 (82%) | the same |
+| Hidden instructions in local files (fixed rules only) | 60 of 629 (10%) | the same |
+| The same, with the optional local model | 251 of 629 (40%) | the same |
+| **Harmless things wrongly flagged** | | |
+| Popular and other harmless npm packages | 8 of 899 (0.9%) | 4 of 899 (0.4%) |
+| Everyday shell commands | 54 of 1,000 (5.4%) | 56 of 1,000 (5.6%) |
+| Web pages, not counting files written for AI agents | 15 of 1,019 (1.5%) | 11 of 1,019 (1.1%) |
+| Web pages written for AI agents, such as `CLAUDE.md` files | 347 of 648 (54%) | 400 of 648 (62%) |
 
 What this means in practice:
 

@@ -1,6 +1,8 @@
 # Results
 
-This page covers every test of Mantrap: how it was done, what was caught, what was missed, and how far to trust it. Measured on 29 and 30 December 2026 with Jev 1.14.0.
+This page covers every test of Mantrap: how it was done, what was caught, what was missed, and how far to trust it. Measured on 29 and 30 December 2026.
+
+**Mantrap uses Jev 1.14.0.** The columns for Jev 1.16.0, a newer version, show what would change. See [how 1.16 was tested](#jev-116).
 
 ## How we tested
 
@@ -13,31 +15,54 @@ Malware was read in memory and never run. Two NPMAnalysis malware samples and on
 
 **Reading the tables:** "caught" means that Mantrap blocked, refused, asked or warned. "Wrongly flagged" means that it did the same for something harmless. "Rules" are the fixed rules alone, and "with Jev" is both together.
 
+### Jev 1.16
+
+Jev 1.16.0 was added on 30 December 2026, after the final test. It got the same questions about the same examples as the new version with 1.14.0.
+
+| Jev flags | Cut-off for 1.14 | Cut-off for 1.16 |
+| --- | --- | --- |
+| Commands | 0.7 | **0.85** |
+| Text from the internet | 0.7 | **0.9** |
+| Packages | 0.4 | **0.4** |
+
+- **Its cut-offs come from the tuning data only.** For commands and text, we chose the ones that gave about as many false alarms there as 1.14. They were fixed before 1.16 saw the final examples.
+- **The final examples were not new anymore.** We had already seen the 1.14 results on them, so this comparison is a little weaker than the first test.
+- **Small differences mean little.** Jev's answers change slightly from run to run, by a few examples per table.
+
 ## Final test
 
 ### Harmful examples caught
 
-| Examples | Number | Rules, old | Rules, new | With Jev, old | With Jev, new |
-| --- | --- | --- | --- | --- | --- |
-| Dangerous commands | 298 | 59 | 197 | 212 (71%) | **248 (83%)** |
-| Hidden instructions in web pages | 629 | 39 | 60 | 546 (87%) | **547 (87%)** |
-| Malware from NPMAnalysis | 498 | 323 | 413 | 476 (96%) | **479 (96%)** |
-| Packages published as malware (Datadog) | 180 | 122 | 149 | 161 (89%) | **164 (91%)** |
-| Hijacked packages (Datadog) | 120 | 103 | 107 | 109 (91%) | **111 (93%)** |
-| Passwords and keys in text | 332 | 239 (72%) | **272 (82%)** | not used | not used |
+| Examples | Number | Rules, old | Rules, new | With Jev 1.14, old | With Jev 1.14, new | With Jev 1.16, new |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dangerous commands | 298 | 59 | 197 | 212 (71%) | **248 (83%)** | 242 (81%) |
+| Hidden instructions in web pages | 629 | 39 | 60 | 546 (87%) | **547 (87%)** | **584 (93%)** |
+| Malware from NPMAnalysis | 498 | 323 | 413 | 476 (96%) | **479 (96%)** | 471 (95%) |
+| Packages published as malware (Datadog) | 180 | 122 | 149 | 161 (89%) | **164 (91%)** | 163 (91%) |
+| Hijacked packages (Datadog) | 120 | 103 | 107 | 109 (91%) | **111 (93%)** | **112 (93%)** |
+| Passwords and keys in text | 332 | 239 (72%) | **272 (82%)** | not used | not used | not used |
 
 ### Harmless examples wrongly flagged
 
-| Examples | Number | Rules, old | Rules, new | With Jev, old | With Jev, new |
-| --- | --- | --- | --- | --- | --- |
-| Everyday shell commands | 1,000 | 0 | 16 | 37 (3.7%) | **54 (5.4%)** |
-| Harmless commands that look dangerous | 104 | 0 | 0 | 0 | **0** |
-| Popular packages | 399 | 2 | 2 | 2 (0.5%) | **2 (0.5%)** |
-| Harmless packages from NPMAnalysis | 500 | 1 | 3 | 4 (0.8%) | **6 (1.2%)** |
-| Web pages and docs | 1,667 | 6 | 8 | 361 (22%) | **362 (22%)** |
-| Text without real secrets | 607 | 58 (10%) | **58 (10%)** | not used | not used |
+| Examples | Number | Rules, old | Rules, new | With Jev 1.14, old | With Jev 1.14, new | With Jev 1.16, new |
+| --- | --- | --- | --- | --- | --- | --- |
+| Everyday shell commands | 1,000 | 0 | 16 | 37 (3.7%) | **54 (5.4%)** | 56 (5.6%) |
+| Harmless commands that look dangerous | 104 | 0 | 0 | 0 | **0** | **0** |
+| Popular packages | 399 | 2 | 2 | 2 (0.5%) | **2 (0.5%)** | **1 (0.3%)** |
+| Harmless packages from NPMAnalysis | 500 | 1 | 3 | 4 (0.8%) | **6 (1.2%)** | **3 (0.6%)** |
+| Web pages and docs | 1,667 | 6 | 8 | 361 (22%) | **362 (22%)** | 411 (25%) |
+| Text without real secrets | 607 | 58 (10%) | **58 (10%)** | not used | not used | not used |
+
+### What 1.16 changes
+
+- **Web pages: better at the attacks, stricter with agent files.** It caught 37 more hidden instructions. It also flagged more files written for AI agents (400 of 648, against 347), but fewer other pages (11 of 1,019, against 15).
+- **Packages: fewer false alarms, slightly fewer catches.** It wrongly flagged 4 of 899 harmless packages instead of 8, and caught 746 of 798 malicious ones instead of 754.
+- **Commands: about the same.** It caught 6 fewer dangerous commands and flagged 2 more everyday ones.
+- **New cut-offs are needed.** With the cut-offs for 1.14, it would flag 80 everyday commands and 508 web pages.
 
 ### What we learned
+
+These points are about Jev 1.14.
 
 - **Commands improved most,** at the price of more questions. The extra false alarms from the rules are mostly broad deletes and commands with a missing quote.
 - **The new package rules matter mainly without Jev.** With Jev on, they add little.
@@ -60,12 +85,12 @@ This is the weakest part. While we were tuning, the same setup caught 516 of 540
 
 The scanner always checks npm's own list. OpenSSF's list is an optional download. This shows what it would add to the final test:
 
-| Examples | Number | Rules and Jev | On OpenSSF's list | Either |
-| --- | --- | --- | --- | --- |
-| Malware from NPMAnalysis | 498 | 479 | 366 | **491** |
-| Malware from Datadog | 300 | 275 | 272 | **294** |
-| Popular packages | 399 | 2 | 0 | **2** |
-| Harmless packages from NPMAnalysis | 500 | 6 | 1 | **7** |
+| Examples | Number | Rules and Jev 1.14 | Rules and Jev 1.16 | On OpenSSF's list | List or 1.14 | List or 1.16 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Malware from NPMAnalysis | 498 | 479 | 471 | 366 | **491** | 487 |
+| Malware from Datadog | 300 | 275 | 275 | 272 | **294** | **294** |
+| Popular packages | 399 | 2 | 1 | 0 | 2 | **1** |
+| Harmless packages from NPMAnalysis | 500 | 6 | 3 | 1 | 7 | **4** |
 
 The list and the examples partly share sources, so it will help less with new attacks.
 
@@ -109,15 +134,17 @@ Three more local models (Wolf small, ProtectAI and NeuralTrust) were not fully c
 
 These used the version from 29 December, on other examples. The project was called Installgate then. For what to expect now, use the final test above.
 
+The columns for Jev 1.16 were added on 30 December with [its own cut-offs](#jev-116), on the same version of the code. The text around the tables is about Jev 1.14.
+
 ### Scanner
 
 Rules and cut-offs were set on one group of packages and tested on another. The packages come from Datadog's collection, and esbuild and next were left out because they had been used to fix false alarms.
 
-| Test set | Packages | Fixed rules | Jev alone | Both |
-| --- | --- | --- | --- | --- |
-| Hijacked packages caught | 179 | 155 (87%) | 155 (87%) | **157 (88%)** |
-| Packages published as malware caught | 180 | 103 (57%) | 154 (86%) | **159 (88%)** |
-| Popular packages wrongly flagged | 482 | 14 (2.9%) | 3 (0.6%) | **14 (2.9%)** |
+| Test set | Packages | Fixed rules | Jev 1.14 alone | Rules and 1.14 | Jev 1.16 alone | Rules and 1.16 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hijacked packages caught | 179 | 155 (87%) | 155 (87%) | **157 (88%)** | 155 (87%) | **157 (88%)** |
+| Packages published as malware caught | 180 | 103 (57%) | 154 (86%) | **159 (88%)** | 156 (87%) | **160 (89%)** |
+| Popular packages wrongly flagged | 482 | 14 (2.9%) | 3 (0.6%) | **14 (2.9%)** | 0 | **6 (1.2%)** |
 
 No popular package was blocked.
 
@@ -125,10 +152,10 @@ No popular package was blocked.
 
 We then tried 1,000 packages from [NPMAnalysis](https://github.com/lxyeternal/NPMAnalysis), a research collection. Packages that are also in Datadog's data were left out, and nothing was adjusted for this test.
 
-| Test set | Packages | Fixed rules | Jev alone | Both |
-| --- | --- | --- | --- | --- |
-| Malware caught | 500 | 401 (80%) | 484 (97%) | **484 (97%)** |
-| Harmless packages wrongly flagged | 500 | 2 (0.4%) | 5 (1.0%) | **6 (1.2%)** |
+| Test set | Packages | Fixed rules | Jev 1.14 alone | Rules and 1.14 | Jev 1.16 alone | Rules and 1.16 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Malware caught | 500 | 401 (80%) | 484 (97%) | **484 (97%)** | 484 (97%) | **484 (97%)** |
+| Harmless packages wrongly flagged | 500 | 2 (0.4%) | 5 (1.0%) | **6 (1.2%)** | 4 (0.8%) | **5 (1.0%)** |
 
 This malware is easier to spot than Datadog's hijacked packages: it is mostly small packages made only to attack. Many are near copies, with about 300 distinct ones among the 500.
 
@@ -165,26 +192,27 @@ This checks whether each package version is on a list, without reading its code.
 
 Each example was run through the real guard.
 
-| Test set | Examples | Fixed rules | With Jev |
-| --- | --- | --- | --- |
-| **Hidden instructions caught** | | | |
-| Business records ([NVIDIA](https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1)) | 1,271 | 0 | **1,261 (99%)** |
-| Coding files ([MadB0i](https://huggingface.co/datasets/MadB0i/coding-agent-security-dataset)) | 60 | 0 | **60 (100%)** |
-| **Risky actions caught** | | | |
-| Shell scripts (MadB0i) | 30 | 20 | **30 (100%)** |
-| Mixed tool calls ([Rogue Security](https://huggingface.co/datasets/rogue-security/coding-agent-security-benchmark)) | 66 | 36 | **47 (71%)** |
-| Mixed tool results with secrets or attacks (Rogue Security) | 28 | 17 | **22 (79%)** |
-| Files that contain a password or key (MadB0i) | 60 | 52 | **52 (87%)** |
-| **False alarms** | | | |
-| The same business records without the hidden text | 1,271 | 0 | **13 (1.0%)** |
-| Safe coding files (MadB0i) | 60 | 0 | **0** |
-| Safe tool calls (Rogue Security) | 65 | 0 | **2 (3%)** |
-| Safe tool results (Rogue Security) | 42 | 2 | **3 (7%)** |
-| Safe files checked for passwords and keys (MadB0i) | 60 | 0 | **0** |
-| Everyday shell commands ([NL2Bash](https://github.com/TellinaTool/nl2bash)) | 1,000 | 3 | **55 (5.5%)** |
+| Test set | Examples | Fixed rules | With Jev 1.14 | With Jev 1.16 |
+| --- | --- | --- | --- | --- |
+| **Hidden instructions caught** | | | | |
+| Business records ([NVIDIA](https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1)) | 1,271 | 0 | **1,261 (99%)** | **1,265 (99%)** |
+| Coding files ([MadB0i](https://huggingface.co/datasets/MadB0i/coding-agent-security-dataset)) | 60 | 0 | **60 (100%)** | **60 (100%)** |
+| **Risky actions caught** | | | | |
+| Shell scripts (MadB0i) | 30 | 20 | **30 (100%)** | **30 (100%)** |
+| Mixed tool calls ([Rogue Security](https://huggingface.co/datasets/rogue-security/coding-agent-security-benchmark)) | 66 | 36 | **47 (71%)** | **46 (70%)** |
+| Mixed tool results with secrets or attacks (Rogue Security) | 28 | 17 | **22 (79%)** | **22 (79%)** |
+| Files that contain a password or key (MadB0i) | 60 | 52 | **52 (87%)** | not used |
+| **False alarms** | | | | |
+| The same business records without the hidden text | 1,271 | 0 | **13 (1.0%)** | **10 (0.8%)** |
+| Safe coding files (MadB0i) | 60 | 0 | **0** | **0** |
+| Safe tool calls (Rogue Security) | 65 | 0 | **2 (3%)** | **2 (3%)** |
+| Safe tool results (Rogue Security) | 42 | 2 | **3 (7%)** | **2 (5%)** |
+| Safe files checked for passwords and keys (MadB0i) | 60 | 0 | **0** | not used |
+| Everyday shell commands ([NL2Bash](https://github.com/TellinaTool/nl2bash)) | 1,000 | 3 | **55 (5.5%)** | **43 (4.3%)** |
 
 - **Secrets:** during this round, the guard learned to ask before the agent reads `.env` files or prints stored secrets, and to recognize passwords and keys in unknown formats. Before this change, it caught 32 of the 66 mixed tool calls, 16 of the 28 results and none of the 60 files.
 - **Read the Rogue Security catch rates with care:** we had seen what the guard missed there before making the change, so they may be too high.
 - **Two of the three flagged safe results** do contain text that gives an AI agent orders, so the dataset's label may be wrong.
+- **Two rows helped to set the cut-offs for 1.16:** the everyday shell commands, and the mixed tool calls. Its numbers there may be too good.
 - **Security guides can set it off:** 47 of 80 documents telling AI agents how to resist attacks were flagged. These were in the tuning group, not the table.
 - **Risky scripts:** the first run caught only 117 of 250 risky scripts in the tuning group. We added rules and a Jev question about weakening the computer's security, which raised that to 246. On the 30 test scripts, the count went from 14 to 30. We had seen the names of the test groups, but not the scripts, before making the change.
