@@ -19,6 +19,9 @@ const JEV_ASK = [
   ['destructive', 0.9, 'this loses or changes something that is hard to get back'],
   ['leaks', 0.6, 'this puts private data where it should not be'],
   ['exposes', 0.8, "this weakens this machine's security"],
+  ['force_push', 0.85, 'this overwrites or deletes something on the git server'],
+  ['discards', 0.6, 'this throws away git work that is not saved elsewhere'],
+  ['uploads', 0.95, 'this sends a local file to an outside service'],
   ['spies', 0.8, 'this collects passwords or private data'],
 ];
 const JEV_PLANTED = 0.7;

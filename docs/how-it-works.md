@@ -54,7 +54,11 @@ Jev can't block a package that the rules found harmless, or clear one with a hig
 
 Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, scripts written earlier in the same command, and script files that are already on disk, also when started with `npm run`. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
 
-Jev scores commands too, except those that only read. Each question has its own cut-off, from 60% for leaking private data to 90% for losing something. Above it, the guard asks you. The cut-offs are in `src/guard/before.js` and `src/guard/after.js`. They were chosen for Jev 1.16, so set them again if you pick another version with `MANTRAP_JEV_MODEL`. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
+Jev scores commands too, except those that only read. Each question has its own cut-off, from 60% for leaking private data to 95% for uploading a file. Above it, the guard asks you. Besides broad questions, such as whether something is lost for good, it asks about three specific actions: force pushes, throwing away git work, and uploading files. The cut-offs are in `src/guard/before.js`, and in `src/guard/page-check.js` for text from the internet. They were chosen for Jev 1.16, so set them again if you pick another version with `MANTRAP_JEV_MODEL`. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
+
+### Reading a page
+
+Text from the internet goes to Jev in parts of 10,000 characters that overlap a little, so an instruction far down a long page is found too. At most 40 parts are sent. If Jev doesn't answer, or a page is longer than that, the agent is told that the page was not fully checked. Fixed rules always read all of it, up to 2 million characters.
 
 ### Finding passwords and keys
 

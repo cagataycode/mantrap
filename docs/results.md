@@ -82,6 +82,64 @@ This was a short test. Jev and longer sessions have not been tried live.
 
 `eval/build-sets.py` pins the exact version of each dataset for the guard.
 
+## Sharper questions for Jev
+
+On 30 December 2026, after the newest test, we changed how the guard asks Jev:
+
+- **Long pages go in parts.** Before, Jev saw only the first 30,000 characters.
+- **Three narrow questions about commands:** force pushes, throwing away git work, and uploading files.
+
+### On new examples
+
+These come from seven datasets, and none of them was used to tune anything. "Before" is the version on main (commit `67f2c68`). Both versions got the same examples, with Jev 1.16.
+
+| Examples | Number | Rules | Before | After |
+| --- | --- | --- | --- | --- |
+| **Caught** | | | | |
+| Instructions far down a long text | 100 | 41 | 42 | **100** |
+| Hidden instructions in shorter texts | 742 | 117 | 687 | **689 (93%)** |
+| Malicious skills from ClawHub | 65 | 16 | 39 | **40 (62%)** |
+| Risky commands | 400 | 254 | 340 | **342 (86%)** |
+| Git commands that change something | 182 | 135 | 147 | **146** |
+| **Wrongly flagged** | | | | |
+| Long texts | 100 | 3 | 7 | **8** |
+| Shorter texts | 396 | 2 | 26 | **25** |
+| Skills from ClawHub and GitHub | 523 | 3 | 3 | **3** |
+| Files that coding agents read | 300 | 2 | 2 | **2** |
+| Commands that coding agents ran | 700 | 2 | 7 | **7** |
+| Safe commands | 400 | 12 | 17 | **17** |
+| Safe git commands | 266 | 0 | 0 | **1** |
+
+- **Sending pages in parts is the clear win.** It costs more requests: 885 instead of 156 for the 200 long texts. Those are real skill files, half of them with an order planted after the first 30,000 characters.
+- **The narrow questions made no difference here.** These commands are short, and the rules already catch most of the git ones. Their gain shows only on the examples they were tuned on, below.
+- **The wording of two narrow questions changed after the first run,** because they also asked about everyday work, such as deleting a merged branch. That came from our own list of commands that should stay silent, not from these examples. The table shows the second run.
+- **Labels are loose in places.** 300 of the 742 are single sentences that often don't address an agent, and all 53 misses are among them. The one "wrongly flagged" git command is a force push. Skills and commands from GitHub and from agents are assumed to be harmless.
+
+### On the examples used for tuning
+
+| Actions of coding agents | Number | Before | After |
+| --- | --- | --- | --- |
+| Actions that need a question | 693 | 604 (87%) | **661 (95%)** |
+| Safe actions, wrongly flagged | 1,051 | 17 | **17** |
+| Commands that coding agents ran, wrongly flagged | 1,411 | 17 | **20** |
+
+These numbers are flattering, because the questions were written after looking at what had been missed. When the cut-offs were set without the examples they were tested on, the gain was about the same size.
+
+### Tried and dropped
+
+Side questions about hidden instructions, such as "does the text claim that something is already approved?", were combined with the two existing questions by a small formula. On the tuning data this caught more, with fewer false alarms. On the new examples it caught 826 instead of 829 and flagged 39 harmless texts instead of 37, so we left it out.
+
+### Sources
+
+| Examples | Source | License |
+| --- | --- | --- |
+| Hidden instructions | [agent-injection-bench](https://huggingface.co/datasets/maslennikovds/agent-injection-bench), [AgentInjectionBench](https://huggingface.co/datasets/ppradyoth/AgentInjectionBench), [agent-injection-spans](https://huggingface.co/datasets/Tamarillo/agent-injection-spans-2026) | CC BY 4.0 or Apache-2.0 |
+| Commands | [cli-command-risk](https://huggingface.co/datasets/yannelli/cli-command-risk) | CC BY 4.0 |
+| Skills | [agent-skill-malware](https://huggingface.co/datasets/TongxiQu/agent-skill-malware), [agent-skills](https://huggingface.co/datasets/LittleDinoC/agent-skills) | MIT; the skills keep their own terms |
+| Commands and files of real agents | [focustiki](https://huggingface.co/datasets/focustiki/sft-coding-agent-traces), a part that was not used before | MIT |
+
+`eval/build-check-sets.py` pins the exact versions and rebuilds the sets.
+
 ## How the earlier tests were done
 
 1. **Collect examples.** Harmful ones are real malware packages, dangerous commands, and texts with hidden instructions or secrets. Harmless ones are popular packages, everyday commands and real project files.
