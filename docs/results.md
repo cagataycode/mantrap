@@ -65,7 +65,7 @@ On 30 December 2026 we ran the guard in real sessions on a Mac (Claude Code 2.1.
 
 - **It stepped in where it should:** it asked about `cat .env` and a force push, refused to upload `.env`, and warned about instructions planted in a file. npm and Python installs were scanned first.
 - **It stayed out of the way:** two small coding tasks ran without an interruption. It added about 0.1 seconds to each call, and about 1 second to a small npm install.
-- **It showed one gap, now fixed:** the output of commands that fail was not checked, because Claude Code reports those separately.
+- **It showed one gap, now fixed:** the output of commands that fail was not checked, because Claude Code reports those separately. We confirmed the fix in another live session (commit `3bbe24c`).
 
 This was a short test. Jev and longer sessions have not been tried live.
 

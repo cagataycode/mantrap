@@ -20,7 +20,7 @@ export async function scan({ names, flags }) {
       }
     }
     for (const p of report.problems) console.log(`NOTE    ${p}`);
-    if (report.note) console.log(`NOTE    ${report.note}`);
+    for (const note of report.notes) console.log(`NOTE    ${note}`);
     const n = (v) => report.packages.filter((p) => p.verdict === v).length;
     console.log(`\n${report.packages.length} packages scanned: ${n('block')} blocked, ${n('review')} to review, ${n('ok')} ok. ${report.jev ? 'Fixed rules and Jev.' : 'Fixed rules only; Jev is off.'}`);
   }

@@ -54,7 +54,7 @@ export async function checkInstalls(line, cwd, scan) {
       for (const p of report.problems) raise('review', p);
       const n = report.packages.length;
       if (report.verdict === 'ok' && n) out.notes.push(`Scanned ${n} ${job.python ? 'Python' : 'npm'} package${n === 1 ? '' : 's'} for ${what}: nothing suspicious found.`);
-      if (report.note && !out.notes.includes(report.note)) out.notes.push(report.note);
+      for (const note of report.notes ?? []) if (!out.notes.includes(note)) out.notes.push(note);
     }
   }
   return out;

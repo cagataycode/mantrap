@@ -121,8 +121,7 @@ export async function scanPackages(pkgs, { jev = Boolean(backend()), limit = 150
   for (const p of report.packages) report.verdict = worst(report.verdict, p.verdict);
   if (report.problems.length) report.verdict = worst(report.verdict, 'review');
   const silent = report.packages.filter((p) => p.jev === null).length;
-  const notes = [openssf.note, silent && `Jev did not answer for ${silent} packages (${jevError.last}), so those were checked with fixed rules only.`].filter(Boolean);
-  if (notes.length) report.note = notes.join(' ');
+  report.notes = [openssf.note, silent && `Jev did not answer for ${silent} packages (${jevError.last}), so those were checked with fixed rules only.`].filter(Boolean);
   record(report.packages.flatMap((p) => p.findings.map((f) => ({ source, package: `${p.ecosystem ? `${p.ecosystem}:` : ''}${p.name}@${p.version}`, verdict: p.verdict, ...f }))));
   return report;
 }
@@ -131,7 +130,7 @@ export async function scanPackages(pkgs, { jev = Boolean(backend()), limit = 150
 async function scanList({ packages, problems, notes = [] }, opts) {
   const report = await scanPackages(packages, opts);
   if (problems.length) { report.problems.push(...problems); report.verdict = worst(report.verdict, 'review'); }
-  report.note = [report.note, ...notes].filter(Boolean).join(' ') || undefined;
+  report.notes.push(...notes);
   return report;
 }
 

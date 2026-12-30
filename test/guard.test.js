@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'ig-test-'));
@@ -181,4 +181,12 @@ test('a local file whose name mentions curl is not sent to Jev', async () => {
   let asked = 0;
   await after({ tool_name: 'Bash', tool_input: { command: 'cat docs/curl.md' }, tool_response: { stdout: 'How we use curl in this repository.' }, session_id: 'n' }, { on: true, local: null, jev: async () => { asked++; return {}; } });
   assert.equal(asked, 0);
+});
+
+test('an install that needs two scans gives each piece of advice once', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ig-notes-'));
+  writeFileSync(join(dir, 'package.json'), '{}');
+  const scan = async ({ specs }) => ({ report: { verdict: 'ok', problems: [], packages: specs ? [{ verdict: 'ok' }] : [], notes: specs ? ['Advice.'] : ['Advice.', 'No lock file.'] } });
+  const { notes } = await before({ tool_name: 'Bash', tool_input: { command: 'npm install is-odd' }, cwd: dir, session_id: 'notes' }, { scan, on: false });
+  assert.deepEqual(notes, ['Scanned 1 npm package for is-odd: nothing suspicious found.', 'Advice.', 'No lock file.']);
 });

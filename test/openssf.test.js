@@ -166,6 +166,6 @@ test('in a scan: asks on a lone hit, blocks when npm agrees, skips private packa
     assert.match(r.problems[0], /OpenSSF/);
     rmSync(join(process.env.MANTRAP_HOME, 'openssf.json'));
     r = await scanPackages([], { jev: false });
-    assert.match(r.note, /mantrap update/);
+    assert.match(r.notes[0], /mantrap update/);
   } finally { globalThis.fetch = real; }
 });
