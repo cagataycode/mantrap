@@ -161,6 +161,8 @@ Mantrap removes passwords and keys before sending anything, but can miss some. `
 
 To run the automated tests, use `npm test`.
 
-## Credits
+## License and credits
+
+Mantrap is available under the [MIT license](LICENSE).
 
 Some rules are based on [Gitleaks](https://github.com/gitleaks/gitleaks) (MIT) and Datadog's [GuardDog](https://github.com/DataDog/guarddog) (Apache-2.0); see [the notices](THIRD_PARTY_NOTICES.md). The optional downloads are [OpenSSF's malicious packages list](https://github.com/ossf/malicious-packages) and the [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge) model, both Apache-2.0.
