@@ -1,7 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tarball } from './helpers.js';
@@ -100,6 +100,26 @@ test('versions covered by a record', () => {
   assert.equal(hit({ ...ALL, versions: ['0.0.1-security'] }, '0.0.1-security'), true);
 });
 
+test('a record about two npm packages covers both', async () => {
+  await setUp();
+  index = [['2026-06-10T13:30:00Z', 'MAL-2026-9'], ...index];
+  const both = rec(9, 'one', ALL); both.affected.push(...rec(9, 'two', ALL).affected);
+  records = { 'MAL-2026-1': rec(1, 'evil', { versions: ['1.0.1'] }), 'MAL-2026-9': both };
+  for (const name of ['one', 'two']) assert.deepEqual(await find(name, NOW + 2 * HOUR), ['MAL-2026-9']);
+});
+test('a damaged copy is a problem, a missing one is only a note', async () => {
+  const file = join(process.env.INSTALLGATE_HOME, 'openssf.json');
+  const good = { checked: NOW, newest: '2026-06-10T11:00:00Z', seen: {}, text: 'evil\tMAL-2026-1\t=1.0.1' };
+  const read = async (body) => { writeFileSync(file, body); return lookUp([{ name: 'evil' }], { fetcher, now: NOW }); };
+  assert.equal((await read(JSON.stringify(good))).hits.size, 1);
+  for (const body of ['', JSON.stringify(good).slice(0, -9), 'null', ...[{ text: 'x' }, { text: 5 }, { text: '' }, { newest: undefined }, { checked: undefined }, { seen: undefined }].map((o) => JSON.stringify({ ...good, ...o }))])
+    assert.match((await read(body)).problem ?? '', /damaged/, body);
+  rmSync(file);
+  const none = await lookUp([], { fetcher, now: NOW });
+  assert.equal(none.problem, undefined);
+  assert.match(none.note, /has not been downloaded/);
+});
+
 test('in a scan: asks on a lone hit, blocks when npm agrees, skips private packages, reports failures', async () => {
   const real = globalThis.fetch;
   const gz = tarball({ 'package.json': '{"name":"evil","version":"1.0.1"}', 'index.js': 'module.exports = 1' });
@@ -123,6 +143,8 @@ test('in a scan: asks on a lone hit, blocks when npm agrees, skips private packa
     r = await scan();
     assert.equal(r.verdict, 'block');
     assert.deepEqual(r.packages[0].findings.filter((f) => /malware/.test(f.id)).map((f) => f.id), ['known-malware']);
+    npm = { evil: [{ title: 'evil accepts a malicious certificate', vulnerable_versions: '=1.0.1', cwe: ['CWE-295'], url: 'x' }] };
+    assert.equal((await scan()).verdict, 'review');
     // An unlisted package must not pass quietly when the list can't be refreshed.
     npm = {}; broken = /csv/;
     await download({ fetcher: async (u, o) => (u.endsWith('.csv') ? new Response('2026-06-10T11:00:00Z,MAL-2026-1\n') : fetcher(u, o)), now: Date.now() - 2 * HOUR, fewest: 1 });

@@ -34,7 +34,8 @@ const options = { self, flags: new Set(rest.filter((a) => a.startsWith('--'))), 
 
 const status = () => { const b = backend(); console.log(b ? `Jev is on, through ${b.name} (${b.model}).` : `Jev is off. Put TYPESAFE_API_KEY=your-key in the .env file in ${resolve(dirname(self), '..')} to turn it on. Fixed rules still run.`); console.log(listStatus()); return 0; };
 
-const run = {
+const help = [cmd, ...rest].some((a) => a === '--help' || a === '-h') || cmd === 'help';
+const run = !help && {
   scan: () => scan(options),
   hook: () => setHook(true, options),
   unhook: () => setHook(false, options),
@@ -44,4 +45,4 @@ const run = {
   update,
   status,
 }[cmd];
-process.exitCode = run ? await run() : (console.log(HELP), cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);
+process.exitCode = run ? await run() : (console.log(HELP), cmd && !help ? 1 : 0);

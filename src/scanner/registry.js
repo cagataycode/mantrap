@@ -27,7 +27,7 @@ export function parseSpec(spec) {
   const m = /^(@[a-z0-9~][\w.~-]*\/[\w.~-]+|[a-z0-9~][\w.~-]*)(?:@(.*))?$/i.exec(spec);
   if (!m) return { spec, kind: /^(\.{0,2}\/|~\/|file:)/.test(spec) ? 'local' : 'remote' };
   let [, name, range = 'latest'] = m;
-  if (range.startsWith('npm:')) return parseSpec(range.slice(4));
+  if (range.startsWith('npm:')) return { ...parseSpec(range.slice(4)), alias: name };
   if (/^(file:|link:|workspace:|\.{0,2}\/)/.test(range)) return { spec, name, kind: 'local' };
   if (/[:/]/.test(range)) return { spec, name, kind: 'remote' };
   return { spec, name, range: range || 'latest', kind: 'registry' };
@@ -53,6 +53,16 @@ export async function fetchPackage({ resolved, integrity }) {
   return readTarball(gz);
 }
 
+/** The package that a registry address really downloads, whatever the lock file calls it. */
+function fromUrl(resolved) {
+  if (!resolved?.startsWith(`${REGISTRY}/`)) return null;
+  try {
+    const [, name, file] = /^\/((?:@[^/]+\/)?[^/@]+)\/-\/([^/]+)\.tgz$/.exec(decodeURIComponent(new URL(resolved).pathname));
+    const base = `${name.split('/').pop()}-`;
+    return { name, version: file.startsWith(base) ? file.slice(base.length) : undefined };
+  } catch { return {}; }
+}
+
 /** Every package in a package-lock.json, as {name, version, resolved, integrity, direct}. */
 export function fromLock(lock) {
   if (!lock.packages) throw new Error('package-lock.json is too old to read (needs version 2 or 3)');
@@ -62,11 +72,13 @@ export function fromLock(lock) {
   for (const [path, p] of Object.entries(lock.packages)) {
     if (!path.includes('node_modules/') || p.link || p.inBundle) continue;
     const key = path.slice(path.lastIndexOf('node_modules/') + 13);
-    const name = p.name ?? key;
-    const id = `${name}@${p.version}`;
+    const listed = p.name ?? key, real = fromUrl(p.resolved);
+    const name = real?.name ?? listed, version = real?.version ?? p.version;
+    const same = !real || (name === listed && real.name && version === p.version?.split('+')[0]);
+    const id = [name, version, p.resolved, p.integrity, same].join(' ');
     if (!seen.has(id)) {
       seen.set(id, {
-        name, version: p.version, resolved: p.resolved, integrity: p.integrity,
+        name, version, resolved: p.resolved, integrity: p.integrity, ...(!same && { claims: `${listed}@${p.version}` }),
         direct: path === `node_modules/${key}` && direct.has(key),
       });
     }
