@@ -4,7 +4,7 @@ Updated on 30 December 2026. [The newest test](docs/results.md#newest-test) show
 
 ## Ideas, most useful first
 
-1. Try the guard in a live Claude Code session. So far only its input and output were tested.
+1. Use the guard in longer live Claude Code sessions, with Jev on. So far there was only a short test with the fixed rules.
 2. Catch more hidden instructions in local files: 58% with the local model, 33% without. This probably needs a better local model, because more rules add little.
 3. Ask about more risky actions. Force pushes (34 of 46) and uploads of ordinary files (75 of 92) are missed most.
 4. Cut the false alarms on popular Python packages (2.2%, against 0.6% on npm).

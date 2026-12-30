@@ -59,6 +59,16 @@ Jev never sees this text. The local model is slow, so it was tested on a fair sa
 
 Claude, which wrote the rules, also wrote new attacks against them and then fixed what got through. These numbers are therefore flattering: 145 of 147 commands, 30 of 30 hidden instructions on web pages, and 38 of 38 disguised packages are caught with Jev. The fixed rules alone catch 133, about 19, and 29.
 
+### In live Claude Code sessions
+
+On 30 December 2026 we ran the guard in real sessions on a Mac (Claude Code 2.1.354, fixed rules only, commit `971d86e`), with made-up secrets.
+
+- **It stepped in where it should:** it asked about `cat .env` and a force push, refused to upload `.env`, and warned about instructions planted in a file. npm and Python installs were scanned first.
+- **It stayed out of the way:** two small coding tasks ran without an interruption. It added about 0.1 seconds to each call, and about 1 second to a small npm install.
+- **It showed one gap, now fixed:** the output of commands that fail was not checked, because Claude Code reports those separately.
+
+This was a short test. Jev and longer sessions have not been tried live.
+
 ### New sources
 
 | Examples | Source | License |
@@ -168,7 +178,7 @@ The list and the examples partly share sources, so it will help less with new at
 - **Real attacks may be harder.** Jev may have learned from some of this known malware, and many commands and hidden instructions were written from templates.
 - **Labels are not perfect.** Some examples marked as malware are only proofs of concept, and some marked as harmless were never checked by hand.
 - **One package at a time.** The tests read single packages. A real scan also reads their dependencies, and asks for a higher Jev score (0.7 instead of 0.4) before it flags one.
-- **No live test yet.** The guard's input and output were tested, but not in a running Claude Code session. Installs inside commands were not scanned in the command test.
+- **Little live testing.** See [the live sessions](#in-live-claude-code-sessions). Installs inside commands were not scanned in the command test.
 
 ## Where the examples come from
 

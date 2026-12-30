@@ -35,10 +35,10 @@ export function findOrders(text) {
 
 /** After a tool runs. Returns a note for the agent, or null. */
 export async function after(input, { jev = ask, on = Boolean(backend()), local = installed() ? localScore : null } = {}) {
-  const { tool_response } = input;
+  const result = input.tool_response ?? input.error; // a call that failed has its output in `error`
   const tool = String(input.tool_name ?? ''), args = input.tool_input ?? {};
   if (/^(?:Write|Edit|MultiEdit|NotebookEdit|TodoWrite)$/.test(tool)) return null;
-  const text = strings(tool_response).join('\n').slice(0, 2_000_000).replace(COLORS, '');
+  const text = strings(result).join('\n').slice(0, 2_000_000).replace(COLORS, '');
   // Always cut after removing secrets: half a secret, or one cut off from its name, is not recognized.
   let safe;
   const clean = () => (safe ??= redactAll(text));

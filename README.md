@@ -9,7 +9,7 @@ A mantrap is a small security room with two doors: the second opens only after y
 
 It has a part for each. The **scanner** checks packages before they are installed. The **guard** checks what the agent is about to do and what it has just read.
 
-> **Status:** an early version. It was tested on thousands of saved examples, but not yet in a live Claude Code session. It lowers the risk and doesn't remove it.
+> **Status:** an early version. It was tested on thousands of saved examples, and briefly in live Claude Code sessions. It lowers the risk and doesn't remove it.
 
 ## What it looks like
 
@@ -132,7 +132,7 @@ node ~/projects/mantrap/bin/mantrap.js hook      # turn on
 node ~/projects/mantrap/bin/mantrap.js unhook    # turn off
 ```
 
-Claude Code ignores the guard until you trust the project's folder. It asks about this when you first open it. Add `--user` to either command to cover all your projects.
+After updating Mantrap, run `hook` again to get new checks. Claude Code ignores the guard until you trust the project's folder. It asks about this when you first open it. Add `--user` to either command to cover all your projects.
 
 Everything Mantrap finds is saved on your computer in `~/.mantrap/findings.jsonl`. To read it as a table, run `node bin/mantrap.js report`.
 

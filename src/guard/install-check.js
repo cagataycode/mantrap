@@ -52,8 +52,9 @@ export async function checkInstalls(line, cwd, scan) {
       for (const p of odd.slice(0, 5)) raise('review', describe(p));
       if (bad.length + odd.length > 10) out.reasons.push(`and ${bad.length + odd.length - 10} more`);
       for (const p of report.problems) raise('review', p);
-      if (report.verdict === 'ok') out.notes.push(`Scanned ${report.packages.length} ${job.python ? 'Python' : 'npm'} packages for ${what}: nothing suspicious found.`);
-      if (report.note) out.notes.push(report.note);
+      const n = report.packages.length;
+      if (report.verdict === 'ok' && n) out.notes.push(`Scanned ${n} ${job.python ? 'Python' : 'npm'} package${n === 1 ? '' : 's'} for ${what}: nothing suspicious found.`);
+      if (report.note && !out.notes.includes(report.note)) out.notes.push(report.note);
     }
   }
   return out;

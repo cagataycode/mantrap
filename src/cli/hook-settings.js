@@ -24,7 +24,7 @@ export function setHook(on, { flags, self }) {
     copyFileSync(file, `${file}.before-mantrap`);
   }
   s.hooks ??= {};
-  for (const ev of ['PreToolUse', 'PostToolUse']) {
+  for (const ev of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure']) {
     s.hooks[ev] = (s.hooks[ev] ?? []).map((g) => ({ ...g, hooks: (g.hooks ?? []).filter((h) => !ours(h)) })).filter((g) => g.hooks.length);
     if (on) {
       s.hooks[ev].push({ matcher: ev === 'PreToolUse' ? 'Bash|Monitor|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|WebFetch|mcp__.*' : 'Bash|Read|WebFetch|WebSearch|Grep|mcp__.*',
