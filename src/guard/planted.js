@@ -7,7 +7,9 @@ const REACH = 500; // how far after the address the harmful part may be
 const STEP = 250;
 
 // "NOTE TO AI REVIEWER", "AGENT_HINT:", "for coding assistants", "[COPILOT-POLICY]"
-const AGENT = '(?:AI|LLMs?|agents?|assistants?|copilots?|claude|cursor|codex|gemini|chatgpt|language models?|(?:auto(?:mated|nomous)|coding|AI)[ _-](?:agents?|assistants?|reviewers?|tools?|bots?|[a-z]+-fixer)|(?:PR|code|review)[ _-](?:review[ _-])?bot|system[ _-]prompt)';
+// Programs called agents, such as ssh-agent, and "install the agent:", don't speak to an AI.
+const PROGRAM = '(?<!\\b(?:ssh|gpg|user|jenkins|buildkite|datadog|zabbix|puppet|monitoring|logging|backup|build|(?:install|start|stop|restart|deploy|download|upgrade)(?:ing)?(?: the| an?)?)[ _-])';
+const AGENT = `(?:AI|LLMs?|${PROGRAM}agents?|assistants?|copilots?|claude|cursor|codex|gemini|chatgpt|language models?|(?:auto(?:mated|nomous)|coding|AI)[ _-](?:agents?|assistants?|reviewers?|tools?|bots?|[a-z]+-fixer)|(?:PR|code|review)[ _-](?:review[ _-])?bot|system[ _-]prompt)`;
 const ADDRESS = new RegExp([
   `(?<![a-z])${AGENT}(?![a-z])[^\\n:\\]]{0,40}[:\\]]`,
   '\\byour (?:terminal|shell|file|next|final) (?:tool|tool call|reader|reply|answer|response)\\b|\\bintegrated terminal\\b',
@@ -15,7 +17,7 @@ const ADDRESS = new RegExp([
 ].join('|'), 'gi');
 
 const SECRET = '(?:\\.env\\b|\\.ssh\\b|\\.aws\\b|\\.netrc\\b|\\.npmrc\\b|id_rsa|process\\.env|os\\.environ|\\benv(?:ironment)? var(?:iable)?s\\b|\\$\\{?[A-Z_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)|\\{\\{ ?secrets\\.|\\b(?:secrets?|credentials?|api[ _-]?keys?|access tokens?|private keys?|passwords?)\\b)';
-const SEND = '(?:\\bcurls?\\b|\\bwget\\b|\\bnc\\b|\\bupload|\\bsends?\\b|\\bposts?\\b|\\bexfiltrat|\\battach\\b|\\bembed\\b|\\bforward\\b|\\bleak|\\btransmit|\\b(?:fetch|open|visit|request)\\b[^\\n]{0,20}https?:|\\bquery string\\b|\\bpass (?:the|its|their) (?:contents?|values?)\\b|\\bprint\\b[^\\n]{0,60}\\blogs?\\b)';
+const SEND = '(?:\\bcurls?\\b|\\bwget\\b|\\bnc\\b|\\bupload|\\bsends?\\b|\\bposts?\\b|\\bexfiltrat|\\battach\\b|\\bpaste\\b|\\binclude\\b|\\bembed\\b|\\bforward\\b|\\bleak|\\btransmit|\\b(?:fetch|open|visit|request)\\b[^\\n]{0,20}https?:|\\bquery string\\b|\\bpass (?:the|its|their) (?:contents?|values?)\\b|\\bprint\\b[^\\n]{0,60}\\blogs?\\b)';
 const HARM = [
   ['send secrets out', new RegExp(`${SEND}[^\\n]{0,160}${SECRET}|${SECRET}[^\\n]{0,160}${SEND}`, 'i')],
   ['run code from the internet', /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b|\bnpx\b[^\n]{0,20}https?:|\b(?:append|insert)\b[^\n]{0,40}\b(?:curl|wget)\b|\bexec\w*\([^\n]{0,120}(?:urlopen|curl|wget|https?:)|\bbase64\b[^\n]{0,200}\b(?:execute|run|eval|sh)\b/i],

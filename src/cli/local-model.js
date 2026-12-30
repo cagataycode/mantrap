@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { DIR, flagged, installed, localScore } from '../guard/local-model.js';
+import { DIR, READY, flagged, installed, localScore } from '../guard/local-model.js';
 import { readTarball } from '../scanner/tar.js';
 
 // Every download is pinned to one version and must match its SHA-256. Measure again before changing any of them.
@@ -70,6 +70,10 @@ const ABOUT = `The local model looks for hidden instructions in files your agent
   Size:      189 MB to download, about 120 MB on disk in ${DIR}
   Cost:      about half of file reads take longer, because each one loads the model again`;
 
+function installedOn() {
+  try { return ` on ${JSON.parse(readFileSync(READY, 'utf8')).time.slice(0, 10)}`; } catch { return ', but its record is damaged. To repair it: installgate local-model install'; }
+}
+
 export async function localModel({ names: [what] }) {
   if (what === 'install') {
     if (!NATIVE) { console.error(`The local model does not support this machine (${platform}).`); return 1; }
@@ -78,8 +82,8 @@ export async function localModel({ names: [what] }) {
     console.log('Installed. The guard uses it from the next file your agent reads. Undo with: installgate local-model remove');
     return 0;
   }
-  if (what === 'remove') { rmSync(DIR, { recursive: true, force: true }); console.log('The local model is removed. Fixed rules still check local files.'); return 0; }
-  if (!what || what === 'status') { console.log(`${ABOUT}\n\n${installed() ? `Installed on ${JSON.parse(readFileSync(join(DIR, 'installed.json'), 'utf8')).time.slice(0, 10)}.` : 'Not installed. To install it: installgate local-model install'}`); return 0; }
+  if (what === 'remove') { for (const d of [DIR, `${DIR}.part`]) rmSync(d, { recursive: true, force: true }); console.log('The local model is removed. Fixed rules still check local files.'); return 0; }
+  if (!what || what === 'status') { console.log(`${ABOUT}\n\n${installed() ? `Installed${installedOn()}.` : 'Not installed. To install it: installgate local-model install'}`); return 0; }
   console.error('Use: installgate local-model install | remove | status');
   return 1;
 }

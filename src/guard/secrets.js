@@ -48,9 +48,25 @@ function isCode(value) {
   return (name.match(/[A-Z]?[a-z]+|[A-Z]+(?![a-z])/g) ?? []).length <= name.length / (name.includes('.') ? 3 : 4);
 }
 
+// Forms too loose for a warning. They only decide what is removed before text is sent or logged.
+const QUOTED = String.raw`(?<value>"[^"\n]{1,200}"|'[^'\n]{1,200}'|[^\s"'${'`'}|;&<>-][^\s"'${'`'}|;&<>]{0,200})`;
+const LOOSE = [
+  // "the password for staging is ...", "| token | ... |", "**Password:** ...", "password%3D..."
+  new RegExp(String.raw`(?:passw(?:or)?d|passwd|passphrase|passcode|pwd|pass|secret|token|credentials?|key|auth|signature|sig|cookie|session)[\w-]{0,20}(?:(?:[ \t]{1,3}[a-z]{1,12}){0,4}[ \t]{1,3}(?:is|was)\b)?(?:[\s:=|*"'${'`'}>,(]|%3[ad]|%2[02]|&quot;|&#34;|</?[a-z]{1,10}>|[\u200b-\u200d\u2060]){1,12}(?=(?<value>[^\s"'${'`'}|*<>,;&()\[\]]{8,500}))`, 'gi'),
+  /(?:passw(?:or)?d|passwd|passphrase|pwd|secret|token)[\w-]{0,20}\s{0,3}[=:]\s{0,3}["']?(?=(?<value>[^\s"'`]{8,200}))/gi, // with any punctuation in it
+  /:\/\/(?=(?<value>[^\s:@\/"'<>]{12,300})@)/g, // https://token@host
+];
+const PASSWORD_OPTIONS = [ // here any value counts, also a plain word
+  new RegExp(String.raw`(?<![\w-])--?(?:[\w-]{0,30}-)?pass(?:word|wd|phrase)?(?:=|\s{1,5})${QUOTED}`, 'gi'),
+  new RegExp(String.raw`\b(?:mysql\w{0,20}|mariadb[\w-]{0,20}|sshpass|login)\b[^\n|;&]{0,200}?\s-p\s{0,5}${QUOTED}`, 'g'),
+  new RegExp(String.raw`\bredis-cli\b[^\n|;&]{0,200}?\s-a\s{0,5}${QUOTED}`, 'g'),
+];
+
 const varied = (s) => new Set(s).size >= 8;
-function secretLike(value, name = '', exact = false) {
-  if (NOT_A_SECRET_NAME.test(name) || PLACEHOLDER.test(value) || NOT_A_VALUE.test(value)) return false;
+/** The word "test" inside a long random value is no excuse. */
+const longAndRandom = (s) => /^[\w+\/=-]{24,}$/.test(s) && (s.match(/\d/g) ?? []).length >= 4 && /[a-z]/.test(s) && /[A-Z]/.test(s) && randomness(s) > 3.8 && !MADE_UP.test(s) && !isCode(s) && !/[a-z]{6}/.test(s.replace(/test|fake|mock|dummy|sample|fixture|your|change|insert|replace/gi, ''));
+function secretLike(value, name = '', exact = false, loose = false) {
+  if (NOT_A_SECRET_NAME.test(name) || ((loose ? MADE_UP : PLACEHOLDER).test(value) && !longAndRandom(value)) || NOT_A_VALUE.test(value)) return false;
   if (exact) return new Set(value).size >= 6 && !/[<>]/.test(value) && !WORD_PASSWORD.test(value);
   return /[a-z]/i.test(value) && /\d/.test(value.replace(CODE_WORDS, '')) && varied(value);
 }
@@ -76,7 +92,7 @@ function wordsIn(lower) {
 }
 
 /** Secrets in a text as written: [{start, end, kind}], where kind is null for one known only by its name. */
-function search(text) {
+function search(text, loose) {
   const found = [], lower = text.toLowerCase(), seen = wordsIn(lower);
   for (const { kind, words, random = 0, check, re } of KNOWN) {
     if (words && !words.some((w) => seen.has(w))) continue;
@@ -88,17 +104,23 @@ function search(text) {
       found.push({ start, end: start + secret.length, kind });
     }
   }
-  const likely = (re, exact) => {
+  const likely = (re, exact, loose = false) => {
     for (const m of text.matchAll(re)) {
       const { name, value } = m.groups;
-      if (!secretLike(value, name, exact)) continue;
-      const start = m.index + m[0].lastIndexOf(value);
+      if (!secretLike(value, name, exact, loose)) continue;
+      const start = m.index + (loose ? m[0].length : m[0].lastIndexOf(value));
       if (!exact && !/["'`]/.test(text[start - 1] ?? '') && isCode(value)) continue;
       found.push({ start, end: start + value.length, kind: null });
     }
   };
   for (const re of LIKELY) likely(re, false);
   for (const re of EXACT) likely(re, true);
+  if (loose) {
+    for (const re of LOOSE) likely(re, false, true); // these only look ahead at the value, so that it can be a name too
+    for (const re of PASSWORD_OPTIONS) {
+      for (const m of text.matchAll(re)) if (!/^["']?(?:\$|\[)/.test(m.groups.value)) found.push({ start: m.index + m[0].length - m.groups.value.length, end: m.index + m[0].length, kind: null });
+    }
+  }
   if (lower.includes('insert')) {
     for (const { column, start, end } of sqlValues(text)) {
       if (FULL_NAME.test(column) && end - start >= 8 && !/\s/.test(text.slice(start, end)) && secretLike(text.slice(start, end), column, true)) found.push({ start, end, kind: null });
@@ -129,8 +151,8 @@ function unescaped(text) {
 }
 
 /** Every secret in a text, also inside JSON strings, as [{start, end, kind}] with no overlaps. */
-function find(text) {
-  const all = search(text);
+function find(text, loose = false) {
+  const all = search(text, loose);
   let layer = text, back = (i) => i;
   for (let depth = 0; depth < 2; depth++) { // JSON can hold JSON
     const u = unescaped(layer);
@@ -138,7 +160,7 @@ function find(text) {
     const outer = back;
     back = (i) => outer(u.at(i));
     layer = u.text;
-    for (const f of search(layer)) all.push({ start: back(f.start), end: back(f.end - 1) + 1, kind: f.kind });
+    for (const f of search(layer, loose)) all.push({ start: back(f.start), end: back(f.end - 1) + 1, kind: f.kind });
   }
   all.sort((a, b) => a.start - b.start || b.end - a.end);
   const out = [];
@@ -156,10 +178,10 @@ export function secretsIn(text) {
   return kinds.length || !found.length ? kinds : ['a likely password or key'];
 }
 
-/** Removes everything secretsIn finds, for text that leaves this machine or is written to the log. */
+/** Removes everything secretsIn finds, and looser forms, for text that leaves this machine or is written to the log. */
 export function redactAll(text) {
   for (let i = 0; i < 3; i++) { // a cut can bring a second secret to light
-    const found = find(text);
+    const found = find(text, true);
     if (!found.length) break;
     const values = new Set();
     let out = '', last = 0;
@@ -168,7 +190,7 @@ export function redactAll(text) {
       const start = Math.max(from, last);
       let stop = end;
       while (kind && /[\w-]/.test(text[stop] ?? '')) stop++; // the rest of a longer token
-      if (values.size < 200) values.add(text.slice(start, stop));
+      if (values.size < 200 && stop - start >= 8) values.add(text.slice(start, stop));
       out += `${text.slice(last, start)}[${kind ?? 'secret'} removed]`;
       last = stop;
     }
