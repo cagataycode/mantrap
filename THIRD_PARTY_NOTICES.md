@@ -21,7 +21,7 @@ Some checks in `src/scanner/patterns.js` and `src/scanner/package-rules.js` are 
 | `decode-and-eval` | `threat-runtime-obfuscation-base64exec` | Small files only; also hex |
 | `system-users` | `threat-filesystem-read` | `/etc/passwd` and `/etc/shadow` only, in small files that use the network |
 | `login-files` | `threat-filesystem-autostart` | Only writes to sign-in files, and start-up folders |
-| `hidden-names` (one of three patterns) | `threat-runtime-obfuscation-hidden-code` | Also allows `!` in the short name |
+| `hidden-names` (one of several patterns) | `threat-runtime-obfuscation-hidden-code` | Also allows `!` in the short name |
 | `obfuscated` (packed code) | `threat-runtime-obfuscation-general`, `threat-runtime-obfuscation-dynamic-eval` | Only the common packer, and functions passed to `eval` as text that check their own source |
 
 ## Apache License 2.0

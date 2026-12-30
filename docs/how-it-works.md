@@ -42,15 +42,17 @@ Jev can't block a package that the rules found harmless, or clear one with a hig
 
 | The agent… | Guard's response |
 | --- | --- |
-| Installs an npm or Python package | Scans it first. Refuses malware, and asks you about anything suspicious or unreadable |
+| Installs npm or Python packages, also through a list or a script file | Scans them first. Refuses malware, and asks you about anything suspicious or unreadable |
 | Runs a command | Refuses the most destructive ones. Asks about ones that are hard to undo or open things up, such as a force push, deleting a database, `terraform destroy` or remote access |
+| Starts a script file | Reads it first, and looks for signs of an attack |
+| Uses a connected tool (MCP) | Asks before it deletes something, or reads or writes a protected file |
 | Edits files | Asks before writing secrets, or changing sign-in, start-up or guard settings |
 | Reads `.env` or sign-in files, or prints stored secrets | Asks first |
-| Reads a page, file or tool result | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |
+| Reads a page, a file, or the output of a tool or command, also a failed one | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |
 
 ### Reading a command
 
-Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, and scripts written earlier in the same command. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
+Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, scripts written earlier in the same command, and script files that are already on disk, also when started with `npm run`. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
 
 Jev scores commands too, except those that only read. Each question has its own cut-off, from 60% for leaking private data to 90% for losing something. Above it, the guard asks you. The cut-offs are in `src/guard/before.js` and `src/guard/after.js`. They were chosen for Jev 1.16, so set them again if you pick another version with `MANTRAP_JEV_MODEL`. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
 
@@ -60,7 +62,13 @@ The guard knows about 190 kinds of key and token, most of them from [Gitleaks](h
 
 ### Hidden instructions in local files
 
-Text from local files never goes to Jev. Fixed rules in `src/guard/planted.js` look for text that addresses an agent, or asks for secrecy, close to something harmful.
+Text from local files never goes to Jev. Fixed rules look for three things:
+
+- text that addresses an agent, or asks for secrecy, close to something harmful (`planted.js`)
+- attempts to take over the agent, such as a fake system message (`takeovers.js`)
+- commands in the steps of a README or a skill that the guard would refuse to run (`written-commands.js`)
+
+They also read text that is disguised with invisible characters, lookalike letters, spaced letters or base64 (`disguises.js`). These files are in `src/guard/`.
 
 You can add a small model that runs on your computer:
 
@@ -102,9 +110,10 @@ Mantrap reads only its own `.env`, never one from a project it checks.
 
 ## Limits
 
-- **Packages:** only npm and PyPI are scanned, not other registries. Compiled files inside a package are not read, and packages over the size limit are reported as not scanned.
-- **Commands:** the rules are not a sandbox. In a script file that is already on disk, they look only for signs of an attack, such as stealing passwords, because ordinary scripts delete and publish all the time. They read at most 10 scripts for one command. Commands run from inside make or direnv are not seen. Shell arrays and some ways of writing the home folder also get past them. PowerShell rules are thin.
-- **Installs:** one hidden inside a script file, such as `sh setup.sh`, is not seen.
+- **Packages:** only npm and PyPI are scanned. Installs with other tools, such as `gem` or `cargo`, run with only a note that they were not scanned. Compiled files inside a package are not read. A package that is over 100 MB to download, or 300 MB unpacked, is reported as not scanned.
+- **Commands:** the rules are not a sandbox. In a script file that is already on disk, they look only for signs of an attack, such as stealing passwords, because ordinary scripts delete and publish all the time. They read at most 10 scripts for one command, each up to 200 KB. Commands run from inside make or direnv are not seen. Some ways of writing the home folder, such as `"${HOME:?}"`, also get past them.
+- **PowerShell:** the rules know little of it. Deleting the home folder or running encoded text gets past them, so only Jev can catch it.
+- **Failed commands:** Claude Code shortens very long output of a failed command before the guard sees it.
 - **Secrets:** `.pgpass` lines and passwords that start with `/` are not removed.
 - The Jev model is pinned in `src/shared/jev.js`. Measure again before changing it.
 

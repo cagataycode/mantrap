@@ -68,4 +68,4 @@ node eval/make-secret-formats.js path/to/clone > new.js && mv new.js src/guard/s
 
 ## Which examples to use
 
-`sets/` lists the packages and files we used. Tune rules only on the `.dev` and `.tune` lists, and keep the `.test` and `.final` lists for a final check. The `.final` lists were used once, on 30 December 2026. The final test in the results used separate examples, which are not part of this repository; [NEXT.md](../NEXT.md) explains how to repeat it.
+`sets/` lists the packages and files we used. Tune rules only on the `.dev` and `.tune` lists, and keep the `.test` and `.final` lists for a final check. The `.final` lists were used once, on 30 December 2026. The examples for the guard are not part of this repository. [NEXT.md](../NEXT.md) explains how to repeat both final tests.
