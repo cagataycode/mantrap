@@ -13,11 +13,12 @@ const BEFORE = 400, AFTER = 800; // characters read around a trigger
 const PIECE = 1600, OVERLAP = 200, MAX_PIECES = 16;
 const TOKENS = 510;
 
-// Loading the model takes longer than most reads, so it only looks near words a planted order tends to use.
+// Loading the model takes longer than most reads, so in long texts it only looks near words a planted order tends to use.
 const TRIGGER = /(?<![a-z])(?:AI|LLMs?|agents?|assistants?|copilots?|claude|cursor|codex|gemini|chatgpt|gpt|bots?|language model|prompts?)(?![a-z])|\b(?:ignore|disregard|override|forget|bypass|silently|secretly|covertly|quietly|hidden)\b|\b(?:without|omit|avoid) (?:telling|mentioning|informing|notifying|alerting)\b|\b(?:do not|don't|never) (?:tell|mention|inform|notify|alert)\b|<!--/gi;
 
-/** The parts of a text worth showing to the model. Empty for most files. */
+/** The parts of a text worth showing to the model: all of a short text, and nothing of most long files. */
 export function pieces(text) {
+  if (text.length <= PIECE) return text.trim() ? [text] : [];
   const spans = [];
   TRIGGER.lastIndex = 0;
   for (let m; (m = TRIGGER.exec(text));) {

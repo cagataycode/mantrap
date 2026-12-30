@@ -1,10 +1,13 @@
 // Finds passwords and keys, known by their format or by the name next to them, and files that hold secrets.
-import { SECRETS } from '../shared/text.js';
+import { CREDENTIAL_PATHS, SECRETS } from '../shared/text.js';
 import { FORMATS, NAMED } from './secret-formats.js';
 import { sqlValues } from './sql-values.js';
 
 // Files a project keeps its secrets in. Templates such as .env.example are fine to read.
 export const SECRET_FILE = /(?:^|[\/\\:])(?:\.env(?:rc|\*)?|\.env\.(?!(?:example|sample|template|dist|defaults?|schema|test|ci)\b)[\w.*-]+|\.?secrets?\.(?:ya?ml|json|toml|env|ini)|credentials(?:\.(?:json|csv|ya?ml))?|service[-_]?account[\w-]*\.json|[\w.-]*(?:key|priv)[\w.-]*\.pem|(?:private|server|tls|ssl)[\w.-]*\.key)$/i;
+
+/** Reading these shows a key or password. The settings of ssh hold only names and addresses. */
+export const signInFile = (path) => CREDENTIAL_PATHS.test(path) && !/\.ssh[\\/]+config$/.test(path);
 
 // A service name, then an equals sign or similar, then a token. Same shape as in Gitleaks.
 const ASSIGN = String.raw`[ \t\w.-]{0,20}[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}`;

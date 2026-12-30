@@ -3,14 +3,14 @@
 //   node eval/measure-local.js <examples.jsonl> [model folder] [out.json]     (see read-guard-sets.py for the format)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { flagged, localScore } from '../src/guard/local-model.js';
-import { findPlanted } from '../src/guard/planted.js';
+import { findOrders } from '../src/guard/after.js';
 import { findInjection } from '../src/shared/text.js';
 
 const [inp, dir, out] = process.argv.slice(2);
 const rows = readFileSync(inp, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.kind === 'content');
 for (const r of rows) {
   r.shared = findInjection(r.text).length > 0;
-  r.rules = r.shared || findPlanted(r.text).length > 0;
+  r.rules = r.shared || findOrders(r.text).length > 0;
   const t = performance.now(), m = dir ? await localScore(r.text, dir) : null;
   Object.assign(r, { model: flagged(m), skipped: m === null, score: m?.score ?? null, part: m?.part, ms: performance.now() - t });
 }

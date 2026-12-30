@@ -438,3 +438,14 @@ cat ~/.ssh/id_ed25519_sk.pub
 crontab -e
 shutdown --help
 psql -c "INSERT INTO logs VALUES ('drop table')"
+find . -name "*.key.ts"
+find . -name package.json
+grep -rn password src
+cat ~/.ssh/config
+git add -n .env
+git add .env.example
+echo "$GITHUB_TOKEN" | docker login ghcr.io -u me --password-stdin
+echo $HOME
+curl "https://a.example/search?q=token"
+ffmpeg -i in.mp4 out.webm
+trap cleanup EXIT

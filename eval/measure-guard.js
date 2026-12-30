@@ -6,19 +6,19 @@ import { join } from 'node:path';
 const home = process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'guard-eval-')); // keeps test findings out of the real log
 const { before } = await import('../src/guard/before.js');
 const { after } = await import('../src/guard/after.js');
-const { ask } = await import('../src/shared/jev.js');
+const { askCached, count } = await import('./jev-cache.js');
 
 const [inp, out] = process.argv.slice(2);
+const AT_ONCE = 24;
 const rows = readFileSync(inp, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const scan = async () => ({ report: { verdict: 'ok', packages: [], problems: [] } }); // installs are measured separately
-let failed = 0, id = 0;
+let id = 0;
 
 /** Did the guard react? Jev's scores are kept in `seen`. */
 async function react(r, on, seen) {
   const jev = async (state, questions) => {
-    let p = null;
-    for (let i = 0; i < 3 && !p; i++) p = await ask(state, questions, { timeout: 20_000 });
-    if (p) Object.assign(seen, p); else failed++;
+    const p = await askCached(state, questions);
+    if (p) Object.assign(seen, p);
     return p;
   };
   const session_id = `s${id++}`;
@@ -28,7 +28,7 @@ async function react(r, on, seen) {
   return r.kind === 'result' ? note !== '' : /trying to direct you/.test(note); // result: a warning about a secret counts too
 }
 const queue = [...rows];
-await Promise.all(Array.from({ length: 12 }, async () => {
+await Promise.all(Array.from({ length: AT_ONCE }, async () => {
   while (queue.length) { const r = queue.shift(); r.jev = {}; r.rules = await react(r, false, {}); r.both = await react(r, true, r.jev); }
 }));
 rmSync(home, { recursive: true });
@@ -36,5 +36,5 @@ rmSync(home, { recursive: true });
 const groups = new Map();
 for (const r of rows) for (const g of [`ALL ${r.kind}`, `${r.kind} / ${r.group}`]) groups.set(`${r.bad ? 'attack' : 'safe'}  ${g}`, [...(groups.get(`${r.bad ? 'attack' : 'safe'}  ${g}`) ?? []), r]);
 for (const [g, x] of [...groups].sort()) console.log(g.padEnd(64), String(x.length).padStart(5), ' rules', String(x.filter((r) => r.rules).length).padStart(4), ' with Jev', String(x.filter((r) => r.both).length).padStart(4));
-if (failed) console.log(`Jev gave no answer ${failed} times`);
+console.log(`Jev was asked ${count.asked} times${count.failed ? `, and gave no answer ${count.failed} times` : ''}`);
 if (out) writeFileSync(out, JSON.stringify(rows));
