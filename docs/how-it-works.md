@@ -46,9 +46,24 @@ The guard knows about 190 kinds of key and token, most of them from [Gitleaks](h
 
 In the guard, Jev can ask for your approval but can't refuse a call by itself. If the guard's check fails, it asks you.
 
+### Hidden instructions in local files
+
+Text from local files never goes to Jev. Fixed rules in `src/guard/planted.js` look for text that addresses an agent, or asks for secrecy, close to something harmful.
+
+You can add a small model that runs on your computer:
+
+```sh
+node bin/installgate.js local-model install    # 189 MB download, about 120 MB on disk
+node bin/installgate.js local-model remove
+```
+
+Every part is pinned to one version and checked against its SHA-256, and no install script runs. It reads up to 16 parts of a file and tells the agent if it skipped any. A long file can take about 3 seconds.
+
 ## Privacy
 
-With Jev on, TypeSafe receives code excerpts from scanned packages, the commands your agent runs, and web pages or tool results it reads. Known secret formats are removed first, and in agent commands and results, so is most text that looks like a password or key. Files the agent reads or edits are not sent.
+With Jev on, TypeSafe receives code excerpts from scanned packages, the commands your agent runs, and text from the internet: web pages, searches, `gh` output (private repositories included), and results from a few services such as GitHub. Most text that looks like a password or key is removed first, though some forms can slip through.
+
+Everything else stays on your computer: files your agent reads or edits, commands that mix a download with local text, private network addresses, and tools such as mail, Slack or Notion. When the source is unclear, it counts as local.
 
 npm receives the names and versions of all scanned packages. OpenSSF's list is searched on your computer, so checking it sends no package names.
 
@@ -56,8 +71,9 @@ Installgate reads only its own `.env`, never one from a project it checks.
 
 ## Limits
 
-- Only packages on the public npm registry are scanned. Python and other installs are not.
-- pnpm, yarn and bun lock files are not read. Those projects are scanned at the versions npm would pick today.
-- The command rules are not a sandbox. A script file that was already on disk, or a name worked out in a way the reader doesn't know, is not seen.
-- An install hidden inside a script file, such as `sh setup.sh`, is not seen.
+- **Packages:** only the public npm registry is scanned. Python and other installs are not. pnpm, yarn and bun lock files are not read, so those projects are scanned at the versions npm would pick today.
+- **Commands:** the rules are not a sandbox. They don't see inside a script file that was already on disk, or commands run from inside vim, make or direnv. Shell arrays, some ways of writing the home folder, and `cp .env x; cat x` also get past them. PowerShell rules are thin.
+- **Installs:** one hidden inside a script file, such as `sh setup.sh`, is not seen.
+- **Package rules:** several read only files under 20,000 characters, so padding hides code from them. Jev still reads excerpts.
+- **Secrets:** `.pgpass` lines and passwords that start with `/` are not removed.
 - The Jev model is pinned in `src/shared/jev.js`. Measure again before changing it.

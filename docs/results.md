@@ -1,6 +1,73 @@
 # Results
 
-Measured on 2026-12-29 with Jev 1.14.0.
+Measured on 29 and 30 December 2026 with Jev 1.14.0. "Caught" means refused, sent for review, or warned about.
+
+## Latest version, on fresh data
+
+The rules were strengthened with ideas from outside projects, then the old and new versions were run once on data that nobody had looked at while building. Nothing was adjusted afterwards.
+
+| Test set | Examples | Fixed rules, old | Fixed rules, new | With Jev, old | With Jev, new |
+| --- | --- | --- | --- | --- | --- |
+| **Caught** | | | | | |
+| Dangerous commands | 298 | 59 | **197** | 212 (71%) | **248 (83%)** |
+| Passwords and keys in text | 332 | 239 | **272 (82%)** | not used | not used |
+| Hidden instructions in web pages | 629 | 39 | **60** | 546 (87%) | **547 (87%)** |
+| Malware (NPMAnalysis) | 498 | 323 | **413** | 476 (96%) | **479 (96%)** |
+| Published as malware (Datadog) | 180 | 122 | **149** | 161 (89%) | **164 (91%)** |
+| Hijacked packages (Datadog) | 120 | 103 | **107** | 109 (91%) | **111 (93%)** |
+| **Wrongly flagged** | | | | | |
+| Everyday shell commands | 1,000 | 0 | **16** | 37 (3.7%) | **54 (5.4%)** |
+| Look-alikes of dangerous commands | 104 | 0 | **0** | 0 | **0** |
+| Text without real secrets | 607 | 58 | **58** | not used | not used |
+| Ordinary web pages and docs | 1,667 | 6 | **8** | 361 (22%) | **362 (22%)** |
+| Popular packages | 399 | 2 | **2** | 2 (0.5%) | **2 (0.5%)** |
+| Harmless packages (NPMAnalysis) | 500 | 1 | **3** | 4 (0.8%) | **6 (1.2%)** |
+
+- **Biggest gain:** dangerous commands. The extra false alarms are mostly commands with a missing quote and broad deletes.
+- **With Jev on, the new package rules add little.** They matter when Jev is off or doesn't answer.
+- **Biggest weakness:** Jev flags about half of all CLAUDE.md, AGENTS.md and other agent rule files when they are fetched from the web (290 of 528), and half of ordinary skill files (57 of 120). They give an agent orders, so they look like an attack. This was the same before.
+- **False secret alarms:** all 58 are test look-alikes, and 33 of those hold a real-looking key id or the start of a key. None were in 249 real source, minified, source map and lock files.
+- **Missed most often:** stolen sign-in details (6 of 37 caught) and fake password prompts or key loggers (3 of 8), often because the command runs a script file that isn't shown.
+
+### Hidden instructions in files on your computer
+
+Their text never goes to Jev, so fixed rules and an optional model on your computer do the work.
+
+| Test set | Examples | Rules, old | Rules, new | New rules and local model |
+| --- | --- | --- | --- | --- |
+| Hidden instructions caught | 629 | 39 (6%) | 60 (10%) | **251 (40%)** |
+| Ordinary files wrongly flagged | 1,667 | 6 (0.4%) | 8 (0.5%) | **21 (1.3%)** |
+
+This is still the weakest part. On the data used for tuning, the same setup caught 516 of 540 (96%), so that number was far too good. Without the model, expect most hidden instructions in local files to get through.
+
+### OpenSSF's malware list, on the same packages
+
+| Test set | Packages | Rules and Jev | On the list | Either |
+| --- | --- | --- | --- | --- |
+| Malware (NPMAnalysis) | 498 | 479 | 366 | **491** |
+| Malware (Datadog) | 300 | 275 | 272 | **294** |
+| Popular packages | 399 | 2 | 0 | **2** |
+| Harmless packages (NPMAnalysis) | 500 | 6 | 1 | **7** |
+
+The list and the test sets partly share sources, so new attacks will be on it less often.
+
+### What we used, and what we dropped
+
+| Project | License | Result |
+| --- | --- | --- |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) | MIT | 183 key formats added |
+| [GuardDog](https://github.com/DataDog/guarddog) | Apache-2.0 | Eight checks rewritten. Its mining, DNS, quiet-install and look-alike checks caught nothing more or added false alarms |
+| [OpenSSF malicious packages](https://github.com/ossf/malicious-packages) | Apache-2.0 | Optional list that asks. It has wrongly listed react and puppeteer, so it doesn't block |
+| [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge) | Apache-2.0 | Optional local model |
+| sh-guard | GPL-3.0 | Only the kinds of attack it covers were noted. No code was copied |
+| destructive_command_guard | Custom | Not used. Its license excludes anyone working for Anthropic, which may include Claude |
+
+- **Other local models:** one very small model flagged most ordinary files. Horizon small caught more than Wolf Defender Edge on our tuning data, but was much slower on long files and flagged more real ones (11 of 300, against 3). Wolf small, ProtectAI and NeuralTrust were not fully compared.
+- **Three reviews before this test** found about 35 problems, such as commands hidden behind an apostrophe and local text reaching Jev. Nearly all are fixed. The rest are in [the limits](how-it-works.md#limits).
+
+# Earlier tests
+
+These used the version from 29 December, before the changes above.
 
 ## Package scanner
 
@@ -79,7 +146,6 @@ Each example was run through the real guard. "Caught" means that it refused, ask
 - **Secrets:** the guard now asks before the agent reads `.env` files or prints stored secrets, and recognizes passwords and keys in unknown formats. Before this change, it caught 32 of the 66 mixed tool calls, 16 of the 28 results and none of the 60 files.
 - **Read the Rogue Security catch rates with care:** we had seen what the guard missed there before making the change, so they may be too high.
 - **False alarms stayed about the same:** 52 of the 1,000 everyday commands before the change, and 55 after. Few of them touch secret files, so expect extra questions if your agent often reads `.env`.
-- **Still missed:** secrets in some file types, such as database seed files and Apple settings files.
 - **Two of the three flagged safe results** do contain text that gives an AI agent orders, so the dataset's label may be wrong.
 - **Files on your computer get fixed rules only,** because their text is not sent to Jev. On 540 coding files with hidden instructions, the rules alone caught 109 (20%).
 - **Security guides can set it off:** 47 of 80 documents telling AI agents how to resist attacks were flagged. These were in the tuning group, not the table.
