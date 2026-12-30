@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const home = process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'ig-reading-'));
+const home = process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'ig-reading-'));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { after } = await import('../src/guard/after.js');

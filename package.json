@@ -1,10 +1,10 @@
 {
-  "name": "installgate",
+  "name": "mantrap",
   "version": "0.1.0",
   "private": true,
   "description": "Scans npm packages before a coding agent installs them, and checks what the agent reads and runs.",
   "type": "module",
-  "bin": { "installgate": "bin/installgate.js" },
+  "bin": { "mantrap": "bin/mantrap.js" },
   "engines": { "node": ">=20.12" },
   "scripts": { "test": "node --test test/*.test.js" },
   "license": "MIT"

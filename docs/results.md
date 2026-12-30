@@ -1,6 +1,6 @@
 # Results
 
-This page covers every test of Installgate: how it was done, what was caught, what was missed, and how far to trust it. Measured on 29 and 30 December 2026 with Jev 1.14.0.
+This page covers every test of Mantrap: how it was done, what was caught, what was missed, and how far to trust it. Measured on 29 and 30 December 2026 with Jev 1.14.0.
 
 ## How we tested
 
@@ -11,7 +11,7 @@ This page covers every test of Installgate: how it was done, what was caught, wh
 
 Malware was read in memory and never run. Two NPMAnalysis malware samples and one popular package could not be read, so they are not counted.
 
-**Reading the tables:** "caught" means that Installgate blocked, refused, asked or warned. "Wrongly flagged" means that it did the same for something harmless. "Rules" are the fixed rules alone, and "with Jev" is both together.
+**Reading the tables:** "caught" means that Mantrap blocked, refused, asked or warned. "Wrongly flagged" means that it did the same for something harmless. "Rules" are the fixed rules alone, and "with Jev" is both together.
 
 ## Final test
 
@@ -107,7 +107,7 @@ Three more local models (Wolf small, ProtectAI and NeuralTrust) were not fully c
 
 ## Earlier tests
 
-These used the version from 29 December, on other examples. They show how the project developed. For what to expect now, use the final test above.
+These used the version from 29 December, on other examples. The project was called Installgate then. For what to expect now, use the final test above.
 
 ### Scanner
 

@@ -66,7 +66,7 @@ function load() {
     && typeof list.text === 'string' && list.text.split('\n').every((l) => /^\S+\tMAL-\d{4}-\d+\t[^\t]+$/.test(l));
   return good ? list : { damaged: true };
 }
-const DAMAGED = "The local copy of OpenSSF's malware list is damaged. Run `installgate update` to download it again.";
+const DAMAGED = "The local copy of OpenSSF's malware list is damaged. Run `mantrap update` to download it again.";
 
 /** The newest changes, as [time, id]. The file is sorted, newest first. */
 async function changes(opts) {
@@ -97,7 +97,7 @@ async function refresh(list, now, fetcher, ms) {
   const opts = { fetcher, signal: AbortSignal.timeout(ms) };
   const rows = await changes(opts);
   const since = Date.parse(list.newest) - OVERLAP;
-  if (Date.parse(rows.at(-1)[0]) > since) throw new Error('the local copy is too old, so run `installgate update`');
+  if (Date.parse(rows.at(-1)[0]) > since) throw new Error('the local copy is too old, so run `mantrap update`');
   const recent = rows.filter(([t, id]) => ID.test(id) && Date.parse(t) > since);
   const todo = recent.filter(([t, id]) => list.seen[id] !== t).map(([, id]) => id);
   const changed = new Set(todo), added = [];
@@ -117,7 +117,7 @@ export async function lookUp(pkgs, { fetcher = fetch, now = Date.now(), ms = 20_
   const out = { hits: new Map() };
   let list = load();
   if (list?.damaged) return { ...out, problem: DAMAGED };
-  if (!list) return { ...out, note: "OpenSSF's malware list has not been downloaded, so only npm's list was checked. Run `installgate update` to add it." };
+  if (!list) return { ...out, note: "OpenSSF's malware list has not been downloaded, so only npm's list was checked. Run `mantrap update` to add it." };
   if (!(now - list.checked < HOUR && now >= list.checked)) {
     try { list = await refresh(list, now, fetcher, ms); }
     catch (e) { out.problem = `OpenSSF's malware list could not be brought up to date, so a copy from ${new Date(list.checked).toISOString().slice(0, 16)} was used: ${e.message}`; }
@@ -148,5 +148,5 @@ export function match(records, version) {
 export function listStatus() {
   const list = load();
   if (list?.damaged) return DAMAGED;
-  return list ? `OpenSSF's malware list: checked ${new Date(list.checked).toISOString().slice(0, 16)} UTC.` : "OpenSSF's malware list is not downloaded. Run `installgate update` to add it.";
+  return list ? `OpenSSF's malware list: checked ${new Date(list.checked).toISOString().slice(0, 16)} UTC.` : "OpenSSF's malware list is not downloaded. Run `mantrap update` to add it.";
 }

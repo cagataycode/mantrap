@@ -1,6 +1,8 @@
-# Installgate
+# Mantrap
 
-Installgate protects your computer from two risks of working with an AI coding agent such as Claude Code:
+**Checks npm packages before they are installed, and guards what your AI coding agent reads and runs.**
+
+A mantrap is a small security room with two doors: the second opens only after you've been checked. This one stands between an AI coding agent, such as Claude Code, and your computer. It protects you from two risks:
 
 1. **The agent installs a malicious npm package.** Attackers publish fake packages and hijack real ones. Many run harmful code during installation, before anyone has looked at it.
 2. **The agent does something harmful itself.** It may misjudge a command, or follow instructions that an attacker hid in a web page or file.
@@ -14,7 +16,7 @@ It has a part for each. The **scanner** checks packages before they are installe
 Scanning a package also scans everything it depends on:
 
 ```text
-$ node bin/installgate.js scan express
+$ node bin/mantrap.js scan express
 OK      express@5.3.0  Jev: 3%
 
 68 packages scanned: 0 blocked, 0 to review, 68 ok. Fixed rules and Jev.
@@ -22,7 +24,7 @@ OK      express@5.3.0  Jev: 3%
 
 With the guard on, these commands get these answers:
 
-| The agent wants to run | Installgate |
+| The agent wants to run | Mantrap |
 | --- | --- |
 | `npm test` | Lets it run |
 | `git push --force origin main` | Asks you: "overwrites or removes history on the git server" |
@@ -84,27 +86,27 @@ TYPESAFE_API_KEY=your-key
 Check that it works:
 
 ```sh
-node bin/installgate.js status
+node bin/mantrap.js status
 ```
 
 Two downloads are optional:
 
 ```sh
-node bin/installgate.js update                 # OpenSSF's list of known malware, about 50 MB
-node bin/installgate.js local-model install    # a model that checks local files, 189 MB
+node bin/mantrap.js update                 # OpenSSF's list of known malware, about 50 MB
+node bin/mantrap.js local-model install    # a model that checks local files, 189 MB
 ```
 
 ## Use the scanner
 
 ```sh
-node bin/installgate.js scan express lodash    # packages, and all they depend on
+node bin/mantrap.js scan express lodash    # packages, and all they depend on
 ```
 
 To scan a whole project, run `scan` without a name from the project's folder:
 
 ```sh
 cd ~/projects/my-app
-node ~/projects/installgate/bin/installgate.js scan
+node ~/projects/mantrap/bin/mantrap.js scan
 ```
 
 | Answer | Exit code | What to do |
@@ -122,13 +124,13 @@ Run this in the project you want to protect, then start a new Claude Code sessio
 
 ```sh
 cd ~/projects/my-app
-node ~/projects/installgate/bin/installgate.js hook      # turn on
-node ~/projects/installgate/bin/installgate.js unhook    # turn off
+node ~/projects/mantrap/bin/mantrap.js hook      # turn on
+node ~/projects/mantrap/bin/mantrap.js unhook    # turn off
 ```
 
 Add `--user` to either command to cover all your projects.
 
-Everything Installgate finds is saved on your computer in `~/.installgate/findings.jsonl`. To read it as a table, run `node bin/installgate.js report`.
+Everything Mantrap finds is saved on your computer in `~/.mantrap/findings.jsonl`. To read it as a table, run `node bin/mantrap.js report`.
 
 ## Privacy
 
@@ -138,7 +140,7 @@ Everything Installgate finds is saved on your computer in `~/.installgate/findin
 | npm | Names and versions of the packages you scan |
 | Nobody | Files the agent reads or edits. Text whose source is unclear is treated the same way |
 
-Installgate removes passwords and keys before sending anything, but can miss some. `gh` output counts as internet text, even from private repositories. More in [Privacy](docs/how-it-works.md#privacy).
+Mantrap removes passwords and keys before sending anything, but can miss some. `gh` output counts as internet text, even from private repositories. More in [Privacy](docs/how-it-works.md#privacy).
 
 ## What it doesn't do
 

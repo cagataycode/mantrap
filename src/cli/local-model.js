@@ -1,4 +1,4 @@
-// installgate local-model install | remove | status. The only place that downloads the optional local model.
+// mantrap local-model install | remove | status. The only place that downloads the optional local model.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -71,7 +71,7 @@ const ABOUT = `The local model looks for hidden instructions in files your agent
   Cost:      about half of file reads take longer, because each one loads the model again`;
 
 function installedOn() {
-  try { return ` on ${JSON.parse(readFileSync(READY, 'utf8')).time.slice(0, 10)}`; } catch { return ', but its record is damaged. To repair it: installgate local-model install'; }
+  try { return ` on ${JSON.parse(readFileSync(READY, 'utf8')).time.slice(0, 10)}`; } catch { return ', but its record is damaged. To repair it: mantrap local-model install'; }
 }
 
 export async function localModel({ names: [what] }) {
@@ -79,11 +79,11 @@ export async function localModel({ names: [what] }) {
     if (!NATIVE) { console.error(`The local model does not support this machine (${platform}).`); return 1; }
     console.log(`${ABOUT}\n`);
     try { await install(); } catch (e) { console.error(`Not installed: ${e.message}`); return 1; }
-    console.log('Installed. The guard uses it from the next file your agent reads. Undo with: installgate local-model remove');
+    console.log('Installed. The guard uses it from the next file your agent reads. Undo with: mantrap local-model remove');
     return 0;
   }
   if (what === 'remove') { for (const d of [DIR, `${DIR}.part`]) rmSync(d, { recursive: true, force: true }); console.log('The local model is removed. Fixed rules still check local files.'); return 0; }
-  if (!what || what === 'status') { console.log(`${ABOUT}\n\n${installed() ? `Installed${installedOn()}.` : 'Not installed. To install it: installgate local-model install'}`); return 0; }
-  console.error('Use: installgate local-model install | remove | status');
+  if (!what || what === 'status') { console.log(`${ABOUT}\n\n${installed() ? `Installed${installedOn()}.` : 'Not installed. To install it: mantrap local-model install'}`); return 0; }
+  console.error('Use: mantrap local-model install | remove | status');
   return 1;
 }

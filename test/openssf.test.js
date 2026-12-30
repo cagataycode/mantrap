@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { tarball } from './helpers.js';
 
 // Every answer comes from a fake fetcher, and local files go to a temporary folder.
-process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'installgate-test-'));
+process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'mantrap-test-'));
 const { covered, download, lookUp, match } = await import('../src/scanner/openssf.js');
 const { scanPackages } = await import('../src/scanner/scan.js');
-test.after(() => rmSync(process.env.INSTALLGATE_HOME, { recursive: true, force: true }));
+test.after(() => rmSync(process.env.MANTRAP_HOME, { recursive: true, force: true }));
 
 const HOUR = 3600_000, NOW = Date.parse('2026-06-10T12:00:00Z');
 const ALL = { ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }] }] };
@@ -108,7 +108,7 @@ test('a record about two npm packages covers both', async () => {
   for (const name of ['one', 'two']) assert.deepEqual(await find(name, NOW + 2 * HOUR), ['MAL-2026-9']);
 });
 test('a damaged copy is a problem, a missing one is only a note', async () => {
-  const file = join(process.env.INSTALLGATE_HOME, 'openssf.json');
+  const file = join(process.env.MANTRAP_HOME, 'openssf.json');
   const good = { checked: NOW, newest: '2026-06-10T11:00:00Z', seen: {}, text: 'evil\tMAL-2026-1\t=1.0.1' };
   const read = async (body) => { writeFileSync(file, body); return lookUp([{ name: 'evil' }], { fetcher, now: NOW }); };
   assert.equal((await read(JSON.stringify(good))).hits.size, 1);
@@ -152,8 +152,8 @@ test('in a scan: asks on a lone hit, blocks when npm agrees, skips private packa
     assert.equal(r.packages[0].verdict, 'ok');
     assert.equal(r.verdict, 'review');
     assert.match(r.problems[0], /OpenSSF/);
-    rmSync(join(process.env.INSTALLGATE_HOME, 'openssf.json'));
+    rmSync(join(process.env.MANTRAP_HOME, 'openssf.json'));
     r = await scanPackages([], { jev: false });
-    assert.match(r.note, /installgate update/);
+    assert.match(r.note, /mantrap update/);
   } finally { globalThis.fetch = real; }
 });

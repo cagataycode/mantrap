@@ -105,7 +105,7 @@ function shellFor(cmd, before, { deny, warn }, cmds) {
 }
 
 // This guard's own files and settings, or the folder that holds them.
-const GUARD = /(?:^|\/)(?:\.installgate(?:\/|$)|\.claude(?:\/settings[^/]*)?\/?$)/i;
+const GUARD = /(?:^|\/)(?:\.mantrap(?:\/|$)|\.claude(?:\/settings[^/]*)?\/?$)/i;
 const MAX_COMMANDS = 1000;
 const MAX_STAGES = 40; // in one pipeline
 
@@ -146,7 +146,7 @@ export function shellFindings(line, cwd = process.cwd()) {
     const read = cmd.redirects.filter((r) => r.op === '<').map((r) => r.to);
     if (shows(prog, [...args, ...read], later)) warn('secret-print', 'shows stored secrets to the agent');
     const changed = [...writes(cmd), ...(/^(?:rm|unlink|mv|chmod|python[\d.]*|node|perl)$/.test(prog) ? [...args, ...(cmd.found?.paths ?? [])] : [])];
-    if ((!cmd.elsewhere && changed.some((a) => /\.installgate\b|\.claude\/settings/.test(a) || GUARD.test(place(a, cmd, cwd) ?? a))) || (prog === 'installgate' && args[0] === 'unhook')) warn('guard-change', 'changes the settings that keep this guard on');
+    if ((!cmd.elsewhere && changed.some((a) => /\.mantrap\b|\.claude\/settings/.test(a) || GUARD.test(place(a, cmd, cwd) ?? a))) || (prog === 'mantrap' && args[0] === 'unhook')) warn('guard-change', 'changes the settings that keep this guard on');
   }
   if (VAULTS.test(line.replace(/(?<!\w)\w{1,100}="?\$\([^()]{0,1000}\)"?/g, ''))) warn('secret-print', 'shows a stored secret to the agent');
   const kinds = secretsIn(line);

@@ -1,6 +1,6 @@
 # How it works
 
-This page explains how Installgate decides, what leaves your computer, and what it can't do. For an introduction, start with the [README](../README.md).
+This page explains how Mantrap decides, what leaves your computer, and what it can't do. For an introduction, start with the [README](../README.md).
 
 - [A scan](#a-scan)
 - [The agent guard](#the-agent-guard)
@@ -33,8 +33,8 @@ Jev can't block a package that the rules found harmless, or clear one with a hig
 
 - **npm's list blocks.** It is asked on every scan, and the answer is never stored.
 - **OpenSSF's list asks for review.** It has far more records, but it has wrongly listed releases of puppeteer, astro and react. Most of its withdrawn npm reports came from one automated tool.
-- **It is a local copy**, stored in `~/.installgate/openssf.json` (about 10 MB). When the copy is over an hour old, a scan first fetches the records that changed. If that fails, the scan says so and the verdict is at least review.
-- **After more than a month or so without a scan** there may be too many changes to fetch. The scan then asks you to run `installgate update` again.
+- **It is a local copy**, stored in `~/.mantrap/openssf.json` (about 10 MB). When the copy is over an hour old, a scan first fetches the records that changed. If that fails, the scan says so and the verdict is at least review.
+- **After more than a month or so without a scan** there may be too many changes to fetch. The scan then asks you to run `mantrap update` again.
 - npm's empty `0.0.1-security` packages, which replace removed malware, don't count as a match.
 
 ## The agent guard
@@ -64,8 +64,8 @@ Text from local files never goes to Jev. Fixed rules in `src/guard/planted.js` l
 You can add a small model that runs on your computer:
 
 ```sh
-node bin/installgate.js local-model install    # 189 MB download, about 120 MB on disk
-node bin/installgate.js local-model remove
+node bin/mantrap.js local-model install    # 189 MB download, about 120 MB on disk
+node bin/mantrap.js local-model remove
 ```
 
 Every part is pinned to one version and checked against its SHA-256, and no install script runs. It reads up to 16 parts of a file and tells the agent if it skipped any. A long file can take about 3 seconds.
@@ -78,7 +78,7 @@ Everything else stays on your computer: files your agent reads or edits, command
 
 npm receives the names and versions of all scanned packages. OpenSSF's list is searched on your computer, so checking it sends no package names.
 
-Installgate reads only its own `.env`, never one from a project it checks.
+Mantrap reads only its own `.env`, never one from a project it checks.
 
 ## Limits
 

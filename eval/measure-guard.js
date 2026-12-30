@@ -3,7 +3,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const home = process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'guard-eval-')); // keeps test findings out of the real log
+const home = process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'guard-eval-')); // keeps test findings out of the real log
 const { before } = await import('../src/guard/before.js');
 const { after } = await import('../src/guard/after.js');
 const { ask } = await import('../src/shared/jev.js');

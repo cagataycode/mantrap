@@ -1,9 +1,9 @@
-// Local files under ~/.installgate: findings log, verdict cache, per-session notes. Readable only by you.
+// Local files under ~/.mantrap: findings log, verdict cache, per-session notes. Readable only by you.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-export const HOME = process.env.INSTALLGATE_HOME || join(homedir(), '.installgate');
+export const HOME = process.env.MANTRAP_HOME || join(homedir(), '.mantrap');
 const at = (...p) => join(HOME, ...p);
 
 export function readJson(...p) {

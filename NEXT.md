@@ -24,7 +24,7 @@ Results land in `work/fresh-test/`. Files from the earlier runs start with `old.
 
 This folder holds the test data. Git ignores it, so a fresh clone won't have it. Sources and licenses are in `work/heldout/README.md`.
 
-- `heldout/`: the final examples. It includes GPL rows from nl2bash, so never copy rows into Installgate.
+- `heldout/`: the final examples. It includes GPL rows from nl2bash, so never copy rows into Mantrap.
 - `detector/`: scores of the local models, without the file text.
 
 Left out, and how to get it:

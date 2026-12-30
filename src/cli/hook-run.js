@@ -11,8 +11,8 @@ export async function hookRun() {
     input = JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {};
     if (input.hook_event_name === 'PreToolUse') {
       const r = await before(input);
-      if (r.decision) reply({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: r.decision, permissionDecisionReason: `Installgate: ${r.reason}${r.decision === 'deny' ? '\nExplain this to the user. Do not look for another way to run it.' : ''}` } });
-      else if (r.notes.length) reply({ systemMessage: `Installgate: ${r.notes.join(' ')}` });
+      if (r.decision) reply({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: r.decision, permissionDecisionReason: `Mantrap: ${r.reason}${r.decision === 'deny' ? '\nExplain this to the user. Do not look for another way to run it.' : ''}` } });
+      else if (r.notes.length) reply({ systemMessage: `Mantrap: ${r.notes.join(' ')}` });
     } else if (input.hook_event_name === 'PostToolUse') {
       const note = await after(input);
       if (note) reply({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: note } });
@@ -20,8 +20,8 @@ export async function hookRun() {
     return 0;
   } catch (e) {
     // A check that failed is not a pass: hand the decision to the person.
-    if (input.hook_event_name === 'PostToolUse') { reply({ systemMessage: `Installgate could not check this result: ${e.message}` }); return 0; }
-    reply({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Installgate could not check this call: ${e.message}` } });
+    if (input.hook_event_name === 'PostToolUse') { reply({ systemMessage: `Mantrap could not check this result: ${e.message}` }); return 0; }
+    reply({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Mantrap could not check this call: ${e.message}` } });
     return 0;
   }
 }

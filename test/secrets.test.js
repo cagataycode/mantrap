@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'ig-secrets-'));
+process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'ig-secrets-'));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SECRETS } from '../src/shared/text.js';

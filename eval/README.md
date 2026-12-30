@@ -36,7 +36,7 @@ node eval/check-guard.js    # a short hand-written check of the guard's question
 
 ```sh
 node eval/measure-local.js examples.jsonl                              # fixed rules only
-node eval/measure-local.js examples.jsonl ~/.installgate/local-model   # with the local model, if installed
+node eval/measure-local.js examples.jsonl ~/.mantrap/local-model   # with the local model, if installed
 python3 eval/read-real-files.py eval/sets/real-files.test.txt > real.jsonl    # harmless files, to count false alarms
 ```
 
