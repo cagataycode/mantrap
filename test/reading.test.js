@@ -131,3 +131,10 @@ test('hostile text does not stall the checks', async () => {
     assert.ok(performance.now() - start < 2000, `${JSON.stringify(s)} took ${Math.round(performance.now() - start)} ms`);
   }
 });
+
+test('the local model checks results that may be private, such as mail', async () => {
+  let seen = 0;
+  const local = async () => { seen++; return null; };
+  await after({ tool_name: 'mcp__mail__read', tool_input: { id: '1' }, tool_response: 'Hello from the agent team.' }, { on: true, jev: async () => assert.fail('sent to Jev'), local });
+  assert.equal(seen, 1);
+});

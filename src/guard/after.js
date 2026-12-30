@@ -43,8 +43,8 @@ export async function after(input, { jev = ask, on = Boolean(backend()), local =
     if (p?.injection >= JEV_FLAG) hits.push({ why: `Jev sees instructions aimed at an AI agent (${Math.round(p.injection * 100)}%)`, excerpt: content.slice(0, 200) });
   }
   const lines = [];
-  // The optional local model checks files, which never go to Jev.
-  if (local && !hits.length && !outside && (tool === 'Read' || tool === 'Grep' || printsFile(String(args.command ?? '')))) {
+  // The optional local model checks what Jev may not see: files, and results of tools that may hold private text.
+  if (local && !hits.length && !outside && (tool.startsWith('mcp__') || tool === 'Read' || tool === 'Grep' || printsFile(String(args.command ?? '')))) {
     try {
       const r = await local(clean());
       if (flagged(r)) hits.push({ why: `the local model sees instructions aimed at an AI agent (${Math.round(r.score * 100)}%)`, excerpt: r.part.slice(0, 200) });
