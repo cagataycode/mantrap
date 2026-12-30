@@ -43,7 +43,7 @@ Two kinds of check work together:
 
 **The guard** connects to Claude Code. Before an action, it stays silent, asks you or refuses. After the agent reads something, or a command prints something, it warns the agent about hidden instructions and exposed passwords.
 
-[How it works](docs/how-it-works.md) has the details.
+[The rules](docs/rules.md) lists everything the fixed rules look for. [How it works](docs/how-it-works.md) has the details.
 
 ## How well it works
 
@@ -160,6 +160,7 @@ Mantrap removes passwords and keys before sending anything, but can miss some. `
 | Read | For |
 | --- | --- |
 | [docs/results.md](docs/results.md) | Every test, what was missed, and how far to trust it |
+| [docs/rules.md](docs/rules.md) | Every rule in plain words, with examples |
 | [docs/how-it-works.md](docs/how-it-works.md) | Decisions, privacy, limits and code layout |
 | [eval/README.md](eval/README.md) | Repeating the tests |
 | [NEXT.md](NEXT.md) | What to work on next |
