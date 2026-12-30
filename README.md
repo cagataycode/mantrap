@@ -1,6 +1,6 @@
 # Mantrap
 
-**A malware scanner for npm packages and a guard for AI coding agents, powered by [Jev](https://typesafe.ai).**
+**Malware scanner and guard for AI coding agents, powered by [Jev](https://typesafe.ai)**
 
 A mantrap is a small security room with two doors: the second opens only after you've been checked. This one stands between an AI coding agent, such as Claude Code, and your computer. It protects you from two risks:
 
