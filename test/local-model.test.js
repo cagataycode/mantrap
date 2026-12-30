@@ -2,7 +2,7 @@ import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'ig-local-'));
+process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'ig-local-'));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tarball } from './helpers.js';
@@ -49,7 +49,7 @@ test('a model that cannot run is reported, and the rules still work', async () =
 test('install keeps nothing that fails its checksum', async () => {
   const log = console.log; console.log = () => {};
   try {
-    const dir = join(process.env.INSTALLGATE_HOME, 'try');
+    const dir = join(process.env.MANTRAP_HOME, 'try');
     const files = { 'https://a.example/m': Buffer.from('model'), 'https://a.example/t': tarball({ 'package.json': '{}', 'dist/a.js': '1', 'script/install.js': '2' }) };
     const sha256 = (u) => createHash('sha256').update(files[u]).digest('hex');
     const parts = [{ url: 'https://a.example/m', to: 'm', sha256: sha256('https://a.example/m') }, { url: 'https://a.example/t', to: 'node_modules/t', sha256: sha256('https://a.example/t'), keep: (f) => /^dist/.test(f) }];
@@ -57,7 +57,7 @@ test('install keeps nothing that fails its checksum', async () => {
     await install({ parts, dir, fetcher, check: async () => {} });
     assert.equal(readFileSync(join(dir, 'm'), 'utf8'), 'model');
     assert.ok(existsSync(join(dir, 'installed.json')) && existsSync(join(dir, 'node_modules/t/dist/a.js')) && !existsSync(join(dir, 'node_modules/t/script')));
-    const other = join(process.env.INSTALLGATE_HOME, 'other');
+    const other = join(process.env.MANTRAP_HOME, 'other');
     await assert.rejects(install({ parts: [{ ...parts[0], sha256: '0'.repeat(64) }], dir: other, fetcher, check: async () => {} }), /SHA-256/);
     await assert.rejects(install({ parts, dir: other, fetcher, check: async () => { throw new Error('wrong answers'); } }), /wrong answers/);
     assert.ok(!existsSync(other) && !existsSync(`${other}.part`));

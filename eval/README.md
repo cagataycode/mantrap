@@ -1,30 +1,59 @@
-# Measuring
+# Repeating the tests
 
-These scripts repeat the tests in [the results](../docs/results.md). Malware samples are read in memory and never run.
+These scripts produced the numbers in [the results](../docs/results.md). They read malware samples in memory and never run them.
+
+**Before you start:** scripts that ask Jev need `TYPESAFE_API_KEY` set in the shell. The examples are not included, so each section says where to get them. All commands run from the main folder.
+
+## Packages
+
+First measure the fixed rules, then ask Jev, then compare:
 
 ```sh
-node eval/measure-rules.js good names.txt out.json   # one package name per line
-node eval/measure-rules.js mal zips.txt out.json     # one path per line to a zip in Datadog's dataset
-node eval/ask-jev.js out.json out.jev.json           # needs TYPESAFE_API_KEY set in the shell
+node eval/measure-rules.js good names.txt out.json    # popular packages: one name per line
+node eval/measure-rules.js mal zips.txt out.json      # malware: one path per line to a zip in Datadog's collection
+node eval/ask-jev.js out.json out.jev.json
 node eval/compare.js out.jev.json
-node eval/check-guard.js                             # the guard's Jev questions; also needs the key
+```
 
-# Packages from a clone of github.com/lxyeternal/NPMAnalysis, then ask-jev.js and compare.js as above
+- Datadog's collection is at [malicious-software-packages-dataset](https://github.com/DataDog/malicious-software-packages-dataset).
+- For NPMAnalysis, clone [its repository](https://github.com/lxyeternal/NPMAnalysis) and use this as the first step:
+
+```sh
 node eval/measure-npmanalysis.js path/to/clone eval/sets/npmanalysis.malware.test.txt out.json
+```
 
-# The agent guard, on datasets downloaded from Hugging Face: nemotron, madb0i, madb0i-secrets or rogue
+## The guard
+
+The sets are on Hugging Face and linked in the results. The name is `nemotron`, `madb0i`, `madb0i-secrets` or `rogue`. Rogue Security's set is for non-commercial use only.
+
+```sh
 python3 eval/read-guard-sets.py nemotron train.jsonl > examples.jsonl
 node eval/measure-guard.js examples.jsonl
+node eval/check-guard.js    # a short hand-written check of the guard's questions to Jev
+```
 
-# Only the search for passwords and keys: on labeled texts, or on real files, where it counts what is flagged by file type
-node eval/measure-secrets.js examples examples.jsonl
-node eval/measure-secrets.js packages names.txt
-node eval/measure-secrets.js repos repos.txt          # one owner/name per line on GitHub
+## Hidden instructions in local files
 
-# Take over new formats from a clone of github.com/gitleaks/gitleaks, then review the diff and run the tests
+```sh
+node eval/measure-local.js examples.jsonl                              # fixed rules only
+node eval/measure-local.js examples.jsonl ~/.mantrap/local-model   # with the local model, if installed
+python3 eval/read-real-files.py eval/sets/real-files.test.txt > real.jsonl    # harmless files, to count false alarms
+```
+
+## Passwords and keys
+
+```sh
+node eval/measure-secrets.js examples examples.jsonl    # labeled texts
+node eval/measure-secrets.js packages names.txt         # real npm packages, one name per line
+node eval/measure-secrets.js repos repos.txt            # real GitHub projects, one owner/name per line
+```
+
+To take over new formats from a clone of [Gitleaks](https://github.com/gitleaks/gitleaks), run this, then review the changes and run the tests:
+
+```sh
 node eval/make-secret-formats.js path/to/clone > new.js && mv new.js src/guard/secret-formats.js
 ```
 
-The guard datasets are not copied here. Rogue Security's is for non-commercial use only.
+## Which examples to use
 
-`sets/` holds the package lists. Tune on the `.dev` lists and keep the `.test` lists for the final check. Zip paths start at the dataset's folder.
+`sets/` lists the packages and files we used. Tune rules only on the `.dev` lists, and keep the `.test` lists for a final check. The final test in the results used separate examples, which are not part of this repository; [NEXT.md](../NEXT.md) explains how to repeat it.

@@ -88,9 +88,9 @@ export function fromLock(lock) {
 
 /** Ask npm which versions it would install. --ignore-scripts and --package-lock-only mean no package code runs. */
 export async function resolveTree(manifest) {
-  const dir = await mkdtemp(join(tmpdir(), 'installgate-'));
+  const dir = await mkdtemp(join(tmpdir(), 'mantrap-'));
   try {
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'installgate-resolve', version: '0.0.0', private: true, ...manifest }));
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'mantrap-resolve', version: '0.0.0', private: true, ...manifest }));
     await new Promise((ok, fail) => execFile('npm',
       ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps=false', `--registry=${REGISTRY}`],
       { cwd: dir, timeout: 90_000, maxBuffer: 1 << 24 },

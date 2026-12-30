@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'ig-test-'));
+process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'ig-test-'));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { shellFindings } = await import('../src/guard/command-rules.js');

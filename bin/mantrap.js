@@ -13,18 +13,18 @@ import { backend } from '../src/shared/jev.js';
 
 loadEnv();
 
-const HELP = `installgate checks npm packages before they are installed, and what a coding agent reads and runs.
+const HELP = `mantrap checks npm packages before they are installed, and what a coding agent reads and runs.
 
-  installgate scan <package>...   scan packages and everything they depend on
-  installgate scan                scan the project in this folder
-      --json                      print the full result as JSON
-      --all                       list every finding, including minor ones
-  installgate hook [--user]       turn on the guard for Claude Code in this project (or everywhere)
-  installgate unhook [--user]     turn it off
-  installgate local-model         an optional model that checks local files on this machine (install, remove, status)
-  installgate report              every finding so far, as Markdown
-  installgate update              download OpenSSF's malware list (about 50 MB, needed once)
-  installgate status              show whether Jev is on, and the age of that list
+  mantrap scan <package>...   scan packages and everything they depend on
+  mantrap scan                scan the project in this folder
+      --json                  print the full result as JSON
+      --all                   list every finding, including minor ones
+  mantrap hook [--user]       turn on the guard for Claude Code in this project (or everywhere)
+  mantrap unhook [--user]     turn it off
+  mantrap local-model         an optional model that checks local files on this machine (install, remove, status)
+  mantrap report              every finding so far, as Markdown
+  mantrap update              download OpenSSF's malware list (about 50 MB, needed once)
+  mantrap status              show whether Jev is on, and the age of that list
 
 Nothing in a scanned package is ever run.`;
 

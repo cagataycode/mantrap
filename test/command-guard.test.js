@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-process.env.INSTALLGATE_HOME = mkdtempSync(join(tmpdir(), 'ig-test-'));
+process.env.MANTRAP_HOME = mkdtempSync(join(tmpdir(), 'ig-test-'));
 const { shellFindings } = await import('../src/guard/command-rules.js');
 const { installs } = await import('../src/guard/installs.js');
 const { before } = await import('../src/guard/before.js');

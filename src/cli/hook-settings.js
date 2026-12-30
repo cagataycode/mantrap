@@ -4,7 +4,8 @@ import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 const settingsFile = (flags) => flags.has('--user') ? join(homedir(), '.claude', 'settings.json') : join(process.cwd(), '.claude', 'settings.local.json');
-const ours = (h) => h.args?.includes('hook-run') && h.args.some((a) => String(a).endsWith('installgate.js'));
+// The project was called Installgate until 30 December 2026, so older settings may still name it.
+const ours = (h) => h.args?.includes('hook-run') && h.args.some((a) => /(?:mantrap|installgate)\.js$/.test(a));
 
 // Prefer the link on PATH, such as /opt/homebrew/bin/node: the real path changes when Node is upgraded.
 function nodePath() {
@@ -20,7 +21,7 @@ export function setHook(on, { flags, self }) {
   let s = {};
   if (existsSync(file)) {
     try { s = JSON.parse(readFileSync(file, 'utf8')); } catch { console.error(`${file} is not valid JSON, so it was left alone.`); return 1; }
-    copyFileSync(file, `${file}.before-installgate`);
+    copyFileSync(file, `${file}.before-mantrap`);
   }
   s.hooks ??= {};
   for (const ev of ['PreToolUse', 'PostToolUse']) {

@@ -1,5 +1,5 @@
 // Optional: a small model that looks for planted orders in local files, on this machine.
-// It runs only after `installgate local-model install`. Nothing here uses the network.
+// It runs only after `mantrap local-model install`. Nothing here uses the network.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';

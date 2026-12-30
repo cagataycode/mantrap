@@ -1,9 +1,9 @@
-// Reads settings from the .env file in Installgate's own folder. It never reads one from the folder being
+// Reads settings from the .env file in Mantrap's own folder. It never reads one from the folder being
 // worked in, because a project you downloaded could use that to redirect your key.
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 
-const ALLOWED = ['TYPESAFE_API_KEY', 'OPENROUTER_API_KEY', 'INSTALLGATE_JEV', 'INSTALLGATE_JEV_MODEL'];
+const ALLOWED = ['TYPESAFE_API_KEY', 'OPENROUTER_API_KEY', 'MANTRAP_JEV', 'MANTRAP_JEV_MODEL'];
 
 /** Fills in allowed settings that are not already set. Returns the names it filled in, never the values. */
 export function loadEnv(file = new URL('../../.env', import.meta.url), env = process.env) {
