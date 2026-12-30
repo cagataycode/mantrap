@@ -8,7 +8,7 @@ export async function hookRun() {
   try {
     const chunks = [];
     for await (const c of process.stdin) chunks.push(c);
-    input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    input = JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {};
     if (input.hook_event_name === 'PreToolUse') {
       const r = await before(input);
       if (r.decision) reply({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: r.decision, permissionDecisionReason: `Installgate: ${r.reason}${r.decision === 'deny' ? '\nExplain this to the user. Do not look for another way to run it.' : ''}` } });

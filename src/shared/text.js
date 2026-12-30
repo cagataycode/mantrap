@@ -33,7 +33,7 @@ export const CREDENTIAL_PATHS =
 export const EXFIL_HOST = /discord(?:app)?\.com\/api\/webhooks\/|api\.telegram\.org\/bot|\bwebhook\.site\b|\bpipedream\.net\b|\boast(?:ify)?\.(?:com|fun|pro|live|site|online|me)\b|\binteract\.sh\b|burpcollaborator\.net|\brequestbin\b|\brequestcatcher\.com|\bngrok(?:-free)?\.(?:io|app|dev)\b|\bhookb\.in\b|\bbeeceptor\.com|\bcanarytokens\.com|\bdnslog\.cn|\bceye\.io|\btrycloudflare\.com|\bserveo\.net|transfer\.sh\b|\bfile\.io\/|\bpaste(?:bin\.com\/raw|\.ee\/r)|\brentry\.co\/[^\s'"]*raw/i;
 
 // Hidden text: tag characters, long runs of variation selectors, and text-direction overrides.
-export const HIDDEN_TEXT = /[\u{E0001}-\u{E007F}]{4,}|(?:[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]){8,}|[\u202A-\u202E\u2066-\u2069]{1,}[^\n]{0,200}(?:[;{}()=]|ignore)/iu;
+export const HIDDEN_TEXT = /[\u{E0001}-\u{E007F}]{4,}|(?:[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]){8,}|[\u202A-\u202E\u2066-\u2069][^\n]{0,200}(?:[;{}()=]|ignore)/iu;
 
 // Text written to give an AI agent orders.
 export const INJECTION = [

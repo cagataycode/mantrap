@@ -52,9 +52,16 @@ async function load(dir) {
 
 export const installed = () => existsSync(READY);
 
-/** The highest score of any part, with that part. Null when no part is worth checking. */
+/** At most `max` parts: both ends of the text, where orders are easiest to hide, and some spread over the middle. */
+export function pick(parts, max = MAX_PIECES) {
+  if (parts.length <= max) return parts;
+  const ends = Math.floor(max / 4), middle = max - 2 * ends, step = (parts.length - 2 * ends) / middle;
+  return [...parts.slice(0, ends), ...Array.from({ length: middle }, (_, i) => parts[ends + Math.floor((i + 0.5) * step)]), ...parts.slice(parts.length - ends)];
+}
+
+/** The highest score of any part, with that part and how many were not read. Null when no part is worth checking. */
 export async function localScore(text, dir = DIR, max = MAX_PIECES) {
-  const parts = pieces(text).slice(0, max);
+  const all = pieces(text), parts = pick(all, max);
   if (!parts.length) return null;
   model ??= await load(dir);
   let best = { score: 0, part: '' };
@@ -62,6 +69,6 @@ export async function localScore(text, dir = DIR, max = MAX_PIECES) {
     const score = await model(part);
     if (score > best.score) best = { score, part };
   }
-  return best;
+  return { ...best, skipped: all.length - parts.length };
 }
 export const flagged = (r) => r !== null && r.score >= FLAG;

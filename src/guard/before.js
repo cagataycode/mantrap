@@ -28,7 +28,8 @@ const shorten = (s) => (s.length <= MAX_SENT ? s : `${s.slice(0, MAX_SENT / 2)}\
 
 /** Before a tool runs. Returns {decision: 'deny' | 'ask' | null, reason, notes}. */
 export async function before(input, { scan = runScan, jev = ask, on = Boolean(backend()) } = {}) {
-  const { tool_name: tool, tool_input: args = {}, cwd = process.cwd() } = input;
+  const { tool_name: tool, cwd = process.cwd() } = input;
+  const args = input.tool_input ?? {};
   const s = session(input.session_id);
   const recent = s.untrusted.filter((u) => Date.now() - u.time < REMEMBER);
   let findings = [], notes = [];
