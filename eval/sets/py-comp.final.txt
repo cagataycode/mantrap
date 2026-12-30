@@ -1,0 +1,5 @@
+samples/pypi/compromised_lib/ppkt2synergy/0.1.1/2026-06-08-ppkt2synergy-v0.1.1.zip
+samples/pypi/compromised_lib/mistralai/2.4.6/2026-05-12-mistralai-v2.4.6.zip
+samples/pypi/compromised_lib/elementary-data/0.23.3/2026-04-24-elementary-data-v0.23.3.zip
+samples/pypi/compromised_lib/mflux-streamlit/0.0.4/2026-06-07-mflux-streamlit-v0.0.4.zip
+samples/pypi/compromised_lib/memoryos/2.0.34/2026-09-23-memoryos-v2.0.34.zip

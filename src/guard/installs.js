@@ -1,4 +1,5 @@
 // Finds package installs in a command line.
+import { pythonInstall } from './python-installs.js';
 import { commands } from './shell.js';
 
 const VALUE_FLAGS = new Set(['--prefix', '-C', '--dir', '--cwd', '--registry', '--tag', '--cache', '--location', '--globalconfig', '--workspace', '--filter', '-F', '--userconfig', '--omit', '--include', '--loglevel', '-p', '--package', '--call']);
@@ -16,7 +17,7 @@ const createName = (s) => {
   return `create-${s}`;
 };
 
-/** Package installs in a command line: [{tool, specs, project, run, dir, registry}] */
+/** Package installs in a command line: [{tool, specs, project, run, dir, registry}]. Python ones also have python and files. */
 export function installs(line) {
   const found = [];
   let dir = null;
@@ -24,7 +25,10 @@ export function installs(line) {
     let [tool, ...rest] = words;
     if (tool === 'cd') { dir = rest[0] ?? '~'; continue; }
     if (tool === 'npx' || tool === 'pnpx' || tool === 'bunx') { rest = ['x', ...rest]; tool = { npx: 'npm', pnpx: 'pnpm', bunx: 'bun' }[tool]; if (tool === 'pnpm') rest[0] = 'dlx'; }
-    if (/^(?:pip3?|uv|pipx|poetry|cargo|gem|go|brew)$/.test(tool) && /^(?:install|add|tool|run|get)$/.test(rest[0] ?? '')) { if (tool !== 'go' && tool !== 'brew' && !(tool === 'cargo' && rest[0] === 'run') && !(tool === 'poetry' && rest[0] !== 'add') && !(tool === 'uv' && rest[0] === 'run')) found.push({ tool, other: true }); continue; }
+    const given = env.via ? words.map((w) => (w === '{}' ? '$()' : w)).concat(words.some((w) => w.includes('{}')) ? [] : '$()') : words; // xargs adds the names
+    const python = pythonInstall(given, env);
+    if (python) { found.push({ ...python, dir: python.dir ?? dir }); continue; }
+    if (/^(?:cargo|gem|go)$/.test(tool) && /^(?:install|add|get)$/.test(rest[0] ?? '')) { found.push({ tool, other: true }); continue; }
     if (!ADD[tool]) continue;
     const pos = [], flags = {};
     let running = false;

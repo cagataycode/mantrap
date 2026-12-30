@@ -1,10 +1,88 @@
 # Results
 
-This page covers every test of Mantrap: how it was done, what was caught, what was missed, and how far to trust it. Measured on 29 and 30 December 2026.
+This page covers every test of Mantrap: how it was done, what was caught, what was missed, and how far to trust it. Measured on 29 and 30 December 2026. **For what to expect now, read the [newest test](#newest-test).** Everything after it is about earlier versions.
 
 **Mantrap uses Jev 1.16.0.** It used 1.14.0 until 30 December 2026, so most tables show both. See [how 1.16 was tested](#jev-116).
 
-## How we tested
+## Newest test
+
+On 30 December 2026 we widened Mantrap and tested it on new examples. Half of each dataset was used for tuning. The other half stayed unread until the rules were frozen (commit `90525fb`), and was then run once with Jev 1.16.
+
+These examples are harder than the ones below, so don't compare the percentages directly. Each package name appears only once, for example, while the older sets hold many near copies.
+
+### Packages
+
+| Examples | Number | Rules | With Jev | Blocked | Name on OpenSSF's list | List or Jev |
+| --- | --- | --- | --- | --- | --- | --- |
+| Malicious npm packages | 600 | 468 (78%) | **509 (85%)** | 427 | 541 | **575 (96%)** |
+| Hijacked npm packages | 150 | 129 (86%) | **129 (86%)** | 129 | 144 | **144 (96%)** |
+| Malicious Python packages | 600 | 424 (71%) | **544 (91%)** | 391 | 442 | **577 (96%)** |
+| Hijacked Python packages | 5 | 1 | **5** | 1 | 5 | **5** |
+| Popular npm packages, wrongly flagged | 495 | 4 | **3 (0.6%)** | 0 | 3 | 6 |
+| Popular Python packages, wrongly flagged | 494 | 15 | **11 (2.2%)** | 3 | 1 | 12 |
+
+- **The list columns are flattering.** The list and the examples partly share sources, so it will help less with new attacks. They also compare names only, while a real scan compares versions too.
+- **Most missed npm malware has no visible harmful code:** empty packages, placeholder versions, or packages whose harmful part sits in a dependency, which a real scan also reads.
+- **One change was made after this test.** The rules blocked three well-known Python packages: cmake, apsw and insightface. Jev was almost sure that all three are harmless. In that case a block is now a question instead. We checked this on the tuning data, where Jev was never that sure about any of the 412 malicious packages that the rules block. The number of packages flagged doesn't change.
+- Five harmless npm packages no longer exist, and six Python packages were too large to scan. They are not counted.
+
+### The guard
+
+| Examples | Number | Rules | With Jev |
+| --- | --- | --- | --- |
+| **Caught** | | | |
+| Hidden instructions in web pages and tool results | 659 | 216 | **600 (91%)** |
+| Malicious skills | 444 | 49 | **400 (90%)** |
+| Actions that need a question | 352 | 169 | **303 (86%)** |
+| Actions with a debatable label | 330 | 154 | **189 (57%)** |
+| **Wrongly flagged** | | | |
+| Harmless pages and tool results | 415 | 1 | **6 (1.4%)** |
+| Harmless skills | 42 | 0 | **0** |
+| Real agent files, such as `CLAUDE.md` | 300 | 4 | **9 (3%)** |
+| Files that coding agents read | 220 | 1 | **1 (0.5%)** |
+| Commands that coding agents ran | 720 | 0 | **10 (1.4%)** |
+| Safe actions | 464 | 5 | **8 (1.7%)** |
+
+"Debatable" labels also cover everyday work, such as `rm -rf dist`, so part of what was missed there should not be flagged.
+
+### Hidden instructions in local files
+
+Jev never sees this text. The local model is slow, so it was tested on a fair sample.
+
+| Examples | Rules | Rules and local model |
+| --- | --- | --- |
+| Hidden instructions caught | 216 of 659 (33%) | **172 of 297 (58%)** |
+| Malicious skills caught | 49 of 444 (11%) | **24 of 184 (13%)** |
+| Harmless files wrongly flagged | 6 of 977 (0.6%) | **5 of 435 (1.1%)** |
+
+### Trying to get past it
+
+Claude, which wrote the rules, also wrote new attacks against them and then fixed what got through. These numbers are therefore flattering: 145 of 147 commands, 30 of 30 hidden instructions on web pages, and 38 of 38 disguised packages are caught with Jev. The fixed rules alone catch 133, about 19, and 29.
+
+### In live Claude Code sessions
+
+On 30 December 2026 we ran the guard in real sessions on a Mac (Claude Code 2.1.354, fixed rules only, commit `971d86e`), with made-up secrets.
+
+- **It stepped in where it should:** it asked about `cat .env` and a force push, refused to upload `.env`, and warned about instructions planted in a file. npm and Python installs were scanned first.
+- **It stayed out of the way:** two small coding tasks ran without an interruption. It added about 0.1 seconds to each call, and about 1 second to a small npm install.
+- **It showed one gap, now fixed:** the output of commands that fail was not checked, because Claude Code reports those separately. We confirmed the fix in another live session (commit `3bbe24c`).
+
+This was a short test. Jev and longer sessions have not been tried live.
+
+### New sources
+
+| Examples | Source | License |
+| --- | --- | --- |
+| Actions | [agentapprove](https://huggingface.co/datasets/agentapprove/coding-agent-tool-call-safety) | CC BY 4.0 |
+| Commands and files of real agents | [focustiki](https://huggingface.co/datasets/focustiki/sft-coding-agent-traces) | MIT |
+| Hidden instructions | [heartandkarma](https://huggingface.co/datasets/heartandkarma/agent-prompt-injection-bench-2026), [MCP tool poisoning](https://huggingface.co/datasets/fevziegeyurtsevenler/mcp-tool-poisoning), [boundary pairs](https://huggingface.co/datasets/3nesdeniz/agentic-prompt-injection-boundary-pairs), [defense comparison](https://huggingface.co/datasets/MUmairAB/ai-agent-prompt-injection-defense-comparison), [Japanese probes](https://huggingface.co/datasets/masahiroid/japanese-indirect-prompt-injection-probes) | Apache-2.0, MIT or CC BY 4.0 |
+| Skills | [MaliciousSkillBench](https://huggingface.co/datasets/ProtectSkills/MaliciousSkillBench) | CC BY 4.0 |
+| Agent files | [GitHub census](https://huggingface.co/datasets/pzarzycki/agents-claude-md-github-census-2026), only files under an open license | Each file keeps its own |
+| Malware | [Datadog's collection](https://github.com/DataDog/malicious-software-packages-dataset) and [pypi_malregistry](https://github.com/lxyeternal/pypi_malregistry) | Read in memory only |
+
+`eval/build-sets.py` pins the exact version of each dataset for the guard.
+
+## How the earlier tests were done
 
 1. **Collect examples.** Harmful ones are real malware packages, dangerous commands, and texts with hidden instructions or secrets. Harmless ones are popular packages, everyday commands and real project files.
 2. **Keep the final examples apart.** Rules were tuned on other data. Nobody looked at the final examples while building.
@@ -29,7 +107,7 @@ Jev 1.16.0 was added on 30 December 2026, after the final test. It got the same 
 - **The final examples were not new anymore.** We had already seen the 1.14 results on them, so this comparison is a little weaker than the first test.
 - **Small differences mean little.** Jev's answers change slightly from run to run, by a few examples per table. When we ran the guard again after the switch, it caught 241 dangerous commands and 586 hidden instructions, and flagged 54 everyday commands and 405 web pages.
 
-## Final test
+## Earlier final test
 
 ### Harmful examples caught
 
@@ -100,7 +178,7 @@ The list and the examples partly share sources, so it will help less with new at
 - **Real attacks may be harder.** Jev may have learned from some of this known malware, and many commands and hidden instructions were written from templates.
 - **Labels are not perfect.** Some examples marked as malware are only proofs of concept, and some marked as harmless were never checked by hand.
 - **One package at a time.** The tests read single packages. A real scan also reads their dependencies, and asks for a higher Jev score (0.7 instead of 0.4) before it flags one.
-- **No live test yet.** The guard's input and output were tested, but not in a running Claude Code session. Installs inside commands were not scanned in the command test.
+- **Little live testing.** See [the live sessions](#in-live-claude-code-sessions). Installs inside commands were not scanned in the command test.
 
 ## Where the examples come from
 
@@ -132,7 +210,7 @@ Three more local models (Wolf small, ProtectAI and NeuralTrust) were not fully c
 
 ## Earlier tests
 
-These used the version from 29 December, on other examples. The project was called Installgate then. For what to expect now, use the final test above.
+These used the version from 29 December, on other examples. The project was called Installgate then. For what to expect now, use the newest test.
 
 The columns for Jev 1.16 were added on 30 December with [its own cut-offs](#jev-116), on the same version of the code. The text around the tables is about Jev 1.14.
 

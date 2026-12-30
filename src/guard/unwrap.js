@@ -104,7 +104,7 @@ export function unwrap(stage, ctx, again) {
     case 'cat': case 'tee': if (!args.some((a) => !a.startsWith('-')) || prog === 'tee') self.text = input;
       else { const t = ctx.files.get(file(args.find((a) => !a.startsWith('-')))); if (t?.url) self.fetched = true; else self.text = t; }
       keep(self, ctx); return [self];
-    case 'base64': case 'rev': case 'xxd': self.text = decoded(prog, args, input); keep(self, ctx); return [self];
+    case 'base64': case 'b64decode': case 'rev': case 'xxd': self.text = decoded(prog, args, input); keep(self, ctx); return [self];
     case 'curl': case 'wget': downloads(prog, args, self, ctx); return [self];
     case 'awk': case 'gawk': case 'mawk': return plus(...started(args.join('\n')));
     case 'powershell': case 'pwsh': { const at = args.findIndex((a) => /^-c(?:ommand)?$/i.test(a)); self.code = at === -1 ? '' : args.slice(at + 1).join(' '); return plus(self.code); }
@@ -176,7 +176,7 @@ function downloads(prog, args, cmd, ctx) {
 function decoded(prog, args, input) {
   if (input === undefined) return undefined;
   if (prog === 'rev') return input.split('\n').map((l) => [...l].reverse().join('')).join('\n');
-  if (!args.some((a) => /^-\w*[dDr]|^--decode/.test(a))) return undefined;
+  if (prog !== 'b64decode' && !args.some((a) => /^-\w*[dDr]|^--decode/.test(a))) return undefined;
   return Buffer.from(input.replace(/\s/g, ''), prog === 'xxd' ? 'hex' : 'base64').toString().slice(0, MAX_TEXT);
 }
 

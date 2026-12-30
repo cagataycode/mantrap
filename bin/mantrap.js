@@ -13,9 +13,10 @@ import { backend } from '../src/shared/jev.js';
 
 loadEnv();
 
-const HELP = `mantrap checks npm packages before they are installed, and what a coding agent reads and runs.
+const HELP = `mantrap checks npm and Python packages before they are installed, and what a coding agent reads and runs.
 
-  mantrap scan <package>...   scan packages and everything they depend on
+  mantrap scan <package>...   scan npm packages and everything they depend on
+  mantrap scan pypi:<name>... scan Python packages, for example pypi:flask or pypi:flask==3.1.0
   mantrap scan                scan the project in this folder
       --json                  print the full result as JSON
       --all                   list every finding, including minor ones

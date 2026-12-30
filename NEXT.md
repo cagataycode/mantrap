@@ -1,13 +1,14 @@
 # Next steps
 
-Updated on 30 December 2026. The latest improvements are reviewed, tested and merged into `main`. [The results](docs/results.md) show what they changed.
+Updated on 30 December 2026. [The newest test](docs/results.md#newest-test) shows how well Mantrap does now.
 
 ## Ideas, most useful first
 
-1. Try the guard in a live Claude Code session. So far only its input and output were tested.
-2. Cut the false alarms on agent rule files from the web, such as CLAUDE.md. Jev flags about half of them.
-3. Let the command rules read script files that are already on disk.
-4. Ask fewer questions about broad deletes and other everyday commands (5.6% are flagged with Jev).
+1. Use the guard in longer live Claude Code sessions, with Jev on. So far there was only a short test with the fixed rules.
+2. Catch more hidden instructions in local files: 58% with the local model, 33% without. This probably needs a better local model, because more rules add little.
+3. Ask about more risky actions. Force pushes (34 of 46) and uploads of ordinary files (75 of 92) are missed most.
+4. Cut the false alarms on popular Python packages (2.2%, against 0.6% on npm).
+5. Scan packages that a script file on disk installs. Today only installs in the command itself are scanned.
 
 **Before tuning again, collect new test data.** The final examples have now been used once. If you adjust the rules to them, they no longer show how well the rules do on new cases.
 

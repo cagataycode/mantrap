@@ -1,5 +1,6 @@
-// Turns findings into a verdict. Fixed rules decide first. Jev can raise a verdict,
-// and can clear one only when it rests on nothing but medium findings.
+// Turns findings into a verdict. Fixed rules decide first. Jev can raise a verdict. When it is almost sure
+// that a package is harmless, a block becomes a question, and a review of nothing but medium findings is cleared.
+// A package on npm's malware list always stays blocked.
 export const ORDER = { ok: 0, review: 1, block: 2 };
 export const worst = (a, b) => (ORDER[a] >= ORDER[b] ? a : b);
 
@@ -17,6 +18,7 @@ export function withJev(verdict, findings, malicious, direct = true, cut = JEV_C
   if (typeof malicious !== 'number') return verdict;
   if (malicious >= cut.block && verdict === 'review') return 'block';
   if (malicious >= (direct ? cut.raise : cut.raiseDependency)) return worst(verdict, 'review');
+  if (malicious <= cut.clear && verdict === 'block' && !findings.some((f) => f.id === 'known-malware')) return 'review';
   if (malicious <= cut.clear && verdict === 'review' && !findings.some((f) => f.level === 'high')) return 'ok';
   return verdict;
 }

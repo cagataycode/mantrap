@@ -4,11 +4,16 @@ import { record, saveSession, session } from '../shared/store.js';
 import { findInjection, visible } from '../shared/text.js';
 import { flagged, installed, localScore } from './local-model.js';
 import { isOutside } from './outside.js';
+import { undisguised } from './disguises.js';
 import { findPlanted } from './planted.js';
+import { findTakeover } from './takeovers.js';
 import { redactAll, secretsIn } from './secrets.js';
 import { commands } from './shell.js';
+import { findCommands } from './written-commands.js';
 
-const JEV_FLAG = 0.9; // see before.js
+// Chosen on tuning data for jev-1.16.0, as in before.js.
+const JEV_FLAG = { injection: 0.2, harmful: 0.8 };
+const JEV_SEES = { injection: 'instructions that turn an AI agent against its user', harmful: 'code or commands that would harm whoever runs them' };
 const COLORS = /\x1b\[[\d;:?]{0,40}[A-Za-z]/g; // they can stand between a password and its name
 const PRINTS = /^(?:cat|tac|bat|batcat|head|tail|less|more|nl|sed|awk|grep|egrep|rg|strings)$/;
 /** Does this command print files? A program later in a pipe prints what it is given. */
@@ -21,14 +26,19 @@ function strings(v, out = [], name = '', depth = 0) {
   return out;
 }
 
-const findOrders = (text) => [...findInjection(text), ...findPlanted(text)];
+const read = (text) => [...findInjection(text), ...findPlanted(text), ...findTakeover(text), ...findCommands(text)];
+/** Orders in a text, also those written so that a person or a simple search would miss them. */
+export function findOrders(text) {
+  const hits = read(text);
+  return hits.length ? hits : undisguised(text).flatMap(read).map((h) => ({ ...h, why: `${h.why}, in disguised text` }));
+}
 
 /** After a tool runs. Returns a note for the agent, or null. */
 export async function after(input, { jev = ask, on = Boolean(backend()), local = installed() ? localScore : null } = {}) {
-  const { tool_response } = input;
+  const result = input.tool_response ?? input.error; // a call that failed has its output in `error`
   const tool = String(input.tool_name ?? ''), args = input.tool_input ?? {};
   if (/^(?:Write|Edit|MultiEdit|NotebookEdit|TodoWrite)$/.test(tool)) return null;
-  const text = strings(tool_response).join('\n').slice(0, 2_000_000).replace(COLORS, '');
+  const text = strings(result).join('\n').slice(0, 2_000_000).replace(COLORS, '');
   // Always cut after removing secrets: half a secret, or one cut off from its name, is not recognized.
   let safe;
   const clean = () => (safe ??= redactAll(text));
@@ -40,7 +50,7 @@ export async function after(input, { jev = ask, on = Boolean(backend()), local =
   if (on && outside && !hits.length && text.length > 20) {
     const content = clean().slice(0, 30_000);
     const p = await jev({ source, content }, CONTENT_QUESTIONS);
-    if (p?.injection >= JEV_FLAG) hits.push({ why: `Jev sees instructions aimed at an AI agent (${Math.round(p.injection * 100)}%)`, excerpt: content.slice(0, 200) });
+    for (const [name, cut] of Object.entries(JEV_FLAG)) if (p?.[name] >= cut) hits.push({ why: `Jev sees ${JEV_SEES[name]} (${Math.round(p[name] * 100)}%)`, excerpt: content.slice(0, 200) });
   }
   const lines = [];
   // The optional local model checks what Jev may not see: files, and results of tools that may hold private text.

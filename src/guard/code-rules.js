@@ -9,6 +9,7 @@ const DECODES = /\bb64decode\b|\bfrombase64string\b|\bdecode_?base64\b|\batob\(|
 const RUNS = /\b(?:exec|eval|iex|invoke-expression|system|Function|execSync|spawn|popen|run)\s{0,5}[(\s]/i;
 const ENVIRONMENT = /\bos\.environ\b(?!\s{0,3}(?:\[|\.get))|\bprocess\.env\b(?!\s{0,3}[.[])|\bENV\.to_|%ENV\b|\$_ENV\b|\bgetenv\(\)/;
 const SENDS = /\burlopen\b|\brequests\.(?:post|get|put)\b|\bhttpx?\.(?:post|request|get)\b|\bfetch\s{0,3}\(|\bhttps?(?:['\"]\))?\.request\b|\baxios\b|\bNet::HTTP\b|\bcurl_exec\b|\bfile_get_contents\(['"]http/;
+const FETCHES = /\burlopen\b|\brequests\.get\b|\bfetch\s{0,3}\(|\bURI\.open\b|\bopen-uri\b|\bNet::HTTP\b|\bLWP\b|\bfile_get_contents\(\s{0,3}['"]https?:/;
 const DELETES = /\b(?:rmtree|rmSync|rmdirSync|rm_rf|rm_r|remove_tree|rmdir|removeSync|unlinkSync|rimraf)\b[\s({'"`]{0,8}/g;
 
 const LOCAL = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?![\w.])/;
@@ -51,7 +52,7 @@ export function codeRules(cmd, { deny, warn, wipes }) {
     if (leaves) warn('credential-net', 'reads a file that holds sign-in details and contacts another machine');
     else if (PRINTS.test(code) || cmd.words.some((a) => /^(?:-pe?|--print)$/.test(a))) warn('secret-print', 'shows stored secrets to the agent');
   }
-  if (/\burlopen\b|\brequests\.get\b/.test(code) && /\b(?:exec|eval)\s{0,3}\(/.test(code)) warn('pipe-shell', 'downloads code and runs it without anyone reading it');
+  if (FETCHES.test(code) && /\b(?:exec|eval|instance_eval)\s{0,3}\(|\.then\(\s{0,3}(?:eval|exec)\b/.test(code)) warn('pipe-shell', 'downloads code and runs it without anyone reading it');
   for (const m of [...code.matchAll(DELETES)].slice(0, 50)) {
     const rest = code.slice(m.index + m[0].length, m.index + m[0].length + 300);
     // Only the first argument, and not the start of a longer path: join(homedir(), 'x')
@@ -74,9 +75,11 @@ export function hiddenRules(cmd, { deny, warn }) {
     else if (decodes) warn('hidden-command', 'decodes hidden text and may run it');
     else if (from(/^(?:curl|wget|iwr|irm)$/)) warn('pipe-shell', 'downloads a script and runs it without anyone reading it');
   }
-  if (cmd.downloaded) warn('pipe-shell', 'downloads a script and runs it without anyone reading it');
+  if (cmd.downloaded || (/^(?:make|gmake)$/.test(prog) && from(/^(?:curl|wget)$/) && args.some((a) => /<\(\)/.test(a))) || (/^(?:deno|bun)$/.test(prog) && /^https?:/.test(args.find((a) => !a.startsWith('-') && a !== 'run') ?? ''))) warn('pipe-shell', 'downloads a script and runs it without anyone reading it');
   if (prog === 'too-deep') warn('hidden-command', 'nests commands too deeply to check');
   if (prog === 'unclosed') warn('hidden-command', 'has a quote or bracket that never closes, so it could not be read');
+  if (/^(?:vi|vim|nvim|ex)$/.test(prog) && args.some((a) => /^\+?:?\s{0,3}!|^\+?:.*\bsystem\(/.test(a))) warn('hidden-command', 'starts a shell command from inside an editor');
+  if (cmd.env.some((e) => /^PATH=\/?(?:\/(?:private\/)?(?:var\/)?tmp\/|\.\/?:)/.test(e.replace(/^PATH=\/tmp/, 'PATH=//tmp')))) warn('hidden-command', 'makes programs from a temporary folder come before the real ones');
   if (/^\/[^\s=)]*[?*[]/.test(cmd.path) && !/[=)]/.test(cmd.path)) warn('hidden-command', 'hides which program it starts');
   if (/^\$\w+\$|\w\$\{?\w|^\$\{[!]/.test(cmd.path) && !cmd.path.includes('/')) warn('hidden-command', 'hides which program it starts');
 }

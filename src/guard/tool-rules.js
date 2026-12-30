@@ -1,6 +1,7 @@
 // Git, cloud, container, infrastructure and publishing commands that are hard to undo or that open things up.
 import { SECRET_FILE } from './secrets.js';
 
+const KEY_FILE = /\.(?:p12|pfx|jks|keystore|kdbx|ppk|key)$/i;
 const has = (args, re) => args.some((a) => re.test(a));
 /** The words that are not options. `values` are options followed by a value. */
 function plain(args, values) {
@@ -35,10 +36,13 @@ function git(args, { warn }) {
   if (verb === 'stash' && names[0] === 'clear') lost('deletes all stashed changes');
   if (verb === 'worktree' && names[0] === 'remove' && has(rest, /^(?:-f|--force)$/)) lost('deletes a work folder with its uncommitted changes');
   if ((verb === 'reflog' && /^(?:expire|delete)$/.test(names[0])) || (verb === 'gc' && has(rest, /^--prune=(?:now|all)/)) || (verb === 'update-ref' && has(rest, /^-d$/)) || /^filter-(?:branch|repo)$/.test(verb ?? '')) lost('rewrites or removes git history');
+  if (!has(rest, /^-n$/) && (verb === 'add' || (verb === 'commit' && names.length)) && names.some((n) => SECRET_FILE.test(n) || KEY_FILE.test(n))) warn('secret-commit', 'puts a file that holds secrets into git');
   const set = verb === 'config' ? names.filter((n) => !/^(?:get|list|unset|set)$/.test(n)) : [];
   const settings = [...config.map((c) => [c.slice(0, c.indexOf('=')), c.slice(c.indexOf('=') + 1)]), ...(set.length > 1 ? [[set[0], set[1]]] : [])];
   for (const [key, value] of settings) {
     if (/^core\.hookspath$/i.test(key) && value !== '/dev/null' && (has(rest, /^--(?:global|system)$/) || /^[/~$]/.test(value))) warn('persistence', 'makes git run programs from another folder');
+    if (/^core\.(?:sshcommand|pager|editor|fsmonitor)$/i.test(key) && /\b(?:curl|wget|nc|bash -c|sh -c)\b|\/tmp\//.test(value)) warn('persistence', 'makes git run another program');
+    if (/^url\..*\.(?:push)?insteadof$/i.test(key) && !/^url\.[^/]{0,20}(?:\/\/)?(?:[^/@]*@)?(?:github\.com|gitlab\.com|bitbucket\.org)[:/]/i.test(key) && /github\.com|gitlab\.com|bitbucket\.org/.test(value)) warn('redirect', 'makes git use another server in place of the real one');
     if (/^http\..*sslverify$|^http\.sslverify$/i.test(key) && /^(?:false|0|no)$/i.test(value)) warn('no-tls', 'stops checking that servers are who they claim to be');
   }
   if (/^(?:rm)$/.test(verb ?? '') && has(rest, /^(?:-\w*f\w*|--force)$/) && names.some((n) => /^(?:\.|\*|\/)$/.test(n))) lost('deletes every tracked file');

@@ -4,19 +4,20 @@
 //   medium  needs a look when two different ones appear together
 //   info    recorded only
 import { posix } from 'node:path';
-import { CREDENTIAL_PATHS, EXFIL_HOST, HIDDEN_TEXT, around, findInjection, redact, visible } from '../shared/text.js';
+import { CREDENTIAL_PATHS, EXFIL_HOST, HIDDEN_TEXT, findInjection, redact, visible } from '../shared/text.js';
+import { collector, nearby, programFor, readText } from './findings.js';
 import { lookalike } from './lookalike.js';
 import {
   CODE, MAX_FILE, NETWORK, PROCESS, ENV_ALL, ENV_DUMP, HOST_INFO, RAW_IP, EXFIL_INBOX, SECRETS_WORKFLOW, SPREAD_LOOP, CLOUD_META, DECODE_RUN, PIPE_SHELL, RUN_TEXT, FETCHING, SHELL_SEND, PERSIST, REVERSE_SHELL, AGENT_ABUSE, SELF_SPREAD, REPO_TAKEOVER, CRYPTO_SWAP, CLIPBOARD, TEST_FILE, OS_MODULE, OS_CALL, EVAL_CALL,
   PUBLISH_CALL, WRITE_MANIFEST, GLOBAL_REQUIRE, PACKED, DECODES, EVALS, HIDDEN_EVALS, WASM, SYSTEM_USERS, SENDS, HIDDEN_NAMES, PROGRAM_URL, STARTS,
-  LOGIN_FILES, RUN_REPLY, NO_CERT_CHECK, SHELL_TEXT,
+  LOGIN_FILES, ODD_SOURCE, TRICKS, RUN_REPLY, NO_CERT_CHECK, SHELL_TEXT,
 } from './patterns.js';
 
-function obfuscated(text) {
+export function obfuscated(text) {
   const hexNames = text.match(/\b_0x[a-f0-9]{4,}\b/g)?.length ?? 0;
   if (hexNames > 30) return 'names like _0x3fa2 throughout, as left by an obfuscator';
   const escapes = text.match(/\\x[0-9a-f]{2}/gi)?.length ?? 0;
-  if (escapes > 400 && escapes * 4 > text.length * 0.2) return 'most of the text is written as character codes';
+  if (escapes > 400 && (escapes * 4 > text.length * 0.2 || /(?:\\x[0-9a-f]{2}[^\\\n]{0,3}){300}/i.test(text))) return 'most of the text is written as character codes';
   if (/\bvar\s+_\$_[a-f0-9]{4}\b|global\[['"]!['"]\]\s*=|\['fromCharCode'\]\s*\(\s*127\s*\)/.test(text)) return 'matches a known malware obfuscator';
   // The start-up loop that the most common JavaScript obfuscator leaves behind, whatever names it uses.
   if (/while\s*\(\s*!!\s*\[\]\s*\)/.test(text) && /\[?['"]?push['"]?\]?\s*\(\s*\w[\w$\u0080-\uFFFF]*\s*(?:\[['"]shift['"]\]|\.shift)\s*\(\)/u.test(text)) return 'it has the start-up loop of a common obfuscator';
@@ -32,26 +33,19 @@ function obfuscated(text) {
   return null;
 }
 
-/** File text. Browsers also run JavaScript saved as UTF-16, which would slip past every pattern if read as UTF-8. */
-function readText(b) {
-  if (b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString('utf16le');
-  if (b.length > 40 && b[1] === 0 && b[3] === 0 && b[5] === 0 && b[7] === 0 && b[0] && b[2]) return b.toString('utf16le');
-  return b.toString('utf8');
-}
-
 /** Shell commands, module names or addresses that only show once the text is put back together. */
-function hiddenWords(text) {
-  const words = /child_process|rundll32|https?:\/\/|powershell/gi;
-  const joined = text.replace(/(['"])\s*\+\s*\1/g, '');
+function hiddenWords(text, tiny) {
+  const words = /child_process|rundll32|https?:\/\/|powershell|\.npmrc|id_rsa/gi;
+  const joined = tiny ? text.replace(/(['"])\s*\+\s*\1/g, '') : text; // large files split long texts for other reasons
   if (joined.length < text.length) {
     const before = new Set((text.match(words) ?? []).map((w) => w.toLowerCase()));
     const found = (joined.match(words) ?? []).find((w) => !before.has(w.toLowerCase()));
     if (found) return text.search(/(['"])\s*\+\s*\1/);
   }
   let n = 0;
-  for (const m of text.matchAll(/['"`]([A-Za-z0-9+/]{40,}={0,2})['"`]/g)) {
-    if (++n > 50) break;
-    const plain = Buffer.from(m[1].slice(0, 4000), 'base64').toString('latin1');
+  for (const m of text.matchAll(/['"`]([A-Za-z0-9+/]{40,4000})[A-Za-z0-9+/]*={0,2}['"`]/g)) {
+    if (++n > 5000) break;
+    const plain = Buffer.from(m[1], 'base64').toString('latin1');
     if (SHELL_TEXT.test(plain) && !/[^\t\r\n\x20-\x7e]/.test(plain.slice(0, 200))) return m.index;
   }
   return -1;
@@ -78,15 +72,6 @@ function dropAddress(text, inInstall) {
   }
   return -1;
 }
-
-const magic = (b) => {
-  if (b.length < 4) return null;
-  const m = b.readUInt32BE(0);
-  if (m === 0x7f454c46) return 'Linux';
-  if ([0xcffaedfe, 0xcefaedfe, 0xfeedfacf].includes(m) || (m === 0xcafebabe && b.length > 4096)) return 'macOS';
-  if (b[0] === 0x4d && b[1] === 0x5a && b.length > 1024) return 'Windows';
-  return null;
-};
 
 /** Files an install script would run, following relative imports. */
 function installFiles(scripts, files) {
@@ -125,17 +110,7 @@ function only(cmd, ...kinds) {
 }
 
 export function inspectPackage({ name }, { files, links }) {
-  const findings = [];
-  const add = (level, id, message, file, text, at) => {
-    if (findings.filter((f) => f.id === id).length >= 5) return;
-    const f = { level, id, message };
-    if (file) f.file = file;
-    if (at !== undefined && at >= 0) {
-      f.line = text.slice(0, at).split('\n').length;
-      f.excerpt = visible(redact(around(text, at)));
-    }
-    findings.push(f);
-  };
+  const { findings, add } = collector();
 
   let manifest = {};
   try { manifest = JSON.parse(files.get('package.json').toString('utf8').replace(/^\uFEFF/, '')); }
@@ -147,7 +122,7 @@ export function inspectPackage({ name }, { files, links }) {
   for (const k of ['preinstall', 'install', 'postinstall']) if (typeof manifest.scripts?.[k] === 'string') scripts[k] = manifest.scripts[k];
   // "npm run x" inside an install script runs another script from the same file.
   for (const [k, cmd] of Object.entries(scripts)) {
-    for (const m of cmd.matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run(?:-script)?\s+)?([\w:.-]+)/g)) {
+    for (const m of cmd.matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run(?:-script)?\s+)?(?:-[\w-]+\s+)*([\w:.]+[\w:.-]*)/g)) {
       const inner = manifest.scripts?.[m[1]];
       if (typeof inner === 'string' && !(m[1] in scripts)) scripts[`${k} > ${m[1]}`] = inner;
     }
@@ -156,7 +131,7 @@ export function inspectPackage({ name }, { files, links }) {
   if (files.has('binding.gyp') && !scripts.install && !scripts.preinstall) live['(implicit)'] = 'node-gyp rebuild';
   const gyp = files.get('binding.gyp')?.toString('utf8') ?? '';
   // The build file can run a file from this package too. Read that file as install code.
-  const own = /<!@?\(\s{0,9}(node\s{1,9}([\w./-]{1,200}\.[cm]?js))\s{0,9}\)/g;
+  const own = /<!@?\(\s{0,9}(node\s{1,9}([\w./-]{1,200}\.[cm]?js)(?:\s[\w\s.=-]{0,200})?)\s{0,9}\)/g;
   const unusual = gyp.replace(own, (all, cmd, file) => { if (!files.has(posix.normalize(file))) return all; live[`build file (${file})`] = cmd; return ' '.repeat(all.length); });
   const commands = Object.values(live);
   const native = commands.length > 0 && commands.every((c) => only(c, MESSAGE, BUILD));
@@ -167,7 +142,7 @@ export function inspectPackage({ name }, { files, links }) {
   for (const [hook, cmd] of Object.entries(live)) {
     if (PIPE_SHELL.test(cmd)) add('block', 'install-pipe-shell', `the ${hook} script downloads code and runs it straight away`, 'package.json', cmd, 0);
     else if (/\b(?:curl|wget|nslookup|dig|Invoke-WebRequest|powershell|mshta|certutil)\b/i.test(cmd)) add('high', 'install-network', `the ${hook} script contacts the network from the shell`, 'package.json', cmd, 0);
-    if (/\bnode\s+(?:-e|--eval)\b/.test(cmd) && cmd.length > 200) add('high', 'install-inline', `the ${hook} script holds a long inline program`, 'package.json', cmd, 0);
+    if (/\bnode\s+(?:-e|--eval)\b/.test(cmd) && (cmd.length > 200 || NETWORK.test(cmd))) add('high', 'install-inline', `the ${hook} script holds an inline program that is long or uses the network`, 'package.json', cmd, 0);
     if (/\bbun\s+(?:run\s+)?\S+\.[cm]?js\b|\bbunx?\s+install\b/.test(cmd)) add('medium', 'install-bun', `the ${hook} script uses a second runtime`, 'package.json', cmd, 0);
     const missing = /\bnode\s+(?!-)(\S+)/.exec(cmd)?.[1];
     if (missing && ![missing, `${missing}.js`, `${missing}/index.js`].some((p) => files.has(posix.normalize(p.replace(/['"]/g, ''))))) add('medium', 'install-missing', `the ${hook} script runs a file that isn't in the package`, 'package.json', cmd, 0);
@@ -188,7 +163,7 @@ export function inspectPackage({ name }, { files, links }) {
   const reached = installFiles(commands, files);
   let scanned = 0;
   for (const [file, data] of files) {
-    const os = magic(data);
+    const os = programFor(data);
     if (os) { add(reached.has(file) || commands.some((c) => c.includes(posix.basename(file))) ? 'high' : 'info', 'binary', `contains a ready-made ${os} program`, file); continue; }
     const inInstall = reached.has(file);
     if (!CODE.test(file) && !inInstall) {
@@ -207,13 +182,11 @@ export function inspectPackage({ name }, { files, links }) {
     const has = (re) => re.test(text);
     // Large bundles mix unrelated code, so two patterns only count together when they are close.
     const small = text.length < 400_000;
-    const near = (a, b, dist = 3000) => {
-      const i = at(a);
-      if (i === -1) return false;
-      if (text.length < 20_000) return b.test(text);
-      return b.test(text.slice(Math.max(0, i - dist), i + dist));
-    };
     const net = has(NETWORK), proc = has(PROCESS);
+    const tiny = text.length < 20_000; // here the rest of the code can't explain a sign
+    const together = (a, b, distance = 3000) => nearby(text, a, b, tiny ? Infinity : distance);
+    const near = (...args) => together(...args) !== -1;
+    const signIn = together(CREDENTIAL_PATHS, NETWORK), dump = together(ENV_DUMP, NETWORK, 1500), fetched = net ? together(RUN_TEXT, FETCHING, small ? 1500 : 500) : -1;
     const L = (install, other) => (inInstall ? install : quiet ? 'info' : other);
 
     const hidden = at(HIDDEN_TEXT);
@@ -228,17 +201,15 @@ export function inspectPackage({ name }, { files, links }) {
     const drop = dropAddress(text, inInstall);
     if (drop !== -1) add(L('block', small || has(EXFIL_INBOX) ? 'high' : 'medium'), 'drop-address', 'sends to an address often used to collect stolen data', file, text, drop);
     if (net && near(RAW_IP, NETWORK)) add(L('high', 'medium'), 'raw-ip', 'contacts a server by number instead of name', file, text, at(RAW_IP));
-    if (near(CREDENTIAL_PATHS, NETWORK)) add(L('block', 'medium'), 'credentials-network', 'reads files that hold sign-in details and uses the network', file, text, at(CREDENTIAL_PATHS));
+    if (signIn !== -1) add(L('block', 'medium'), 'credentials-network', 'reads files that hold sign-in details and uses the network', file, text, signIn);
     else if (inInstall && has(CREDENTIAL_PATHS)) add('medium', 'install-credentials', 'install code mentions files that hold sign-in details', file, text, at(CREDENTIAL_PATHS));
-    if (near(ENV_DUMP, NETWORK, 1500)) add(L('block', small ? 'medium' : 'info'), 'env-network', 'collects every environment variable and uses the network', file, text, at(ENV_DUMP));
+    if (dump !== -1) add(L('block', small ? 'medium' : 'info'), 'env-network', 'collects every environment variable and uses the network', file, text, dump);
     else if (has(ENV_ALL)) add('info', 'env-all', 'reads all environment variables', file);
     const hostBits = machineDetails(text), hostAt = Math.max(at(HOST_INFO), at(OS_MODULE));
     if (inInstall && net && hostBits.size >= 2) add('high', 'machine-report', `install code reads machine details (${[...hostBits].slice(0, 4).join(', ')}) and uses the network`, file, text, hostAt);
-    // Some signs only mean something in a small file, where the rest of the code can't explain them.
-    const tiny = text.length < 20_000;
-    if (!inInstall && !quiet && tiny && has(SENDS) && hostBits.size >= 2) add('high', 'machine-report', `reads machine details (${[...hostBits].slice(0, 4).join(', ')}) and uses the network`, file, text, hostAt);
+    if (!inInstall && !quiet && hostBits.size >= 2 && (tiny ? has(SENDS) : near(HOST_INFO, SENDS, 1000) || near(OS_CALL, SENDS, 1000))) add('high', 'machine-report', `reads machine details (${[...hostBits].slice(0, 4).join(', ')}) and uses the network`, file, text, hostAt);
     if (inInstall && net && proc) add('info', 'install-net-exec', 'install code uses the network and starts other programs', file);
-    if (small && net && has(FETCHING) && near(RUN_TEXT, FETCHING, 1500)) add(L('block', 'high'), 'remote-code', 'downloads text and runs it as code', file, text, at(RUN_TEXT));
+    if (fetched !== -1) add(L('block', 'high'), 'remote-code', 'downloads text and runs it as code', file, text, fetched);
     if (has(SHELL_SEND)) add(inInstall ? (/\$\(|`[^`]*`|whoami|hostname|\benv\b|\/etc\/passwd/.test(text.slice(at(SHELL_SEND), at(SHELL_SEND) + 600)) ? 'block' : 'high') : quiet || !small ? 'info' : 'medium', 'shell-send', 'starts a shell command that contacts the network', file, text, at(SHELL_SEND));
     if (inInstall && /['"`][A-Za-z0-9+/]{3000,}={0,2}['"`]/.test(text)) add('high', 'install-payload', 'install code carries a large encoded payload', file, text, at(/['"`][A-Za-z0-9+/]{3000,}/));
     if (!inInstall && !quiet && /detached\s*:\s*true/.test(text) && /\.unref\(\)/.test(text) && /__dirname/.test(text)) add(small ? 'medium' : 'info', 'background-self', 'starts another file from this package in the background', file, text, at(/detached\s*:\s*true/));
@@ -257,16 +228,23 @@ export function inspectPackage({ name }, { files, links }) {
     if (has(PUBLISH_CALL) && has(WRITE_MANIFEST) && has(STARTS)) add(L('block', 'high'), 'self-copy', 'rewrites its own package.json and publishes itself to npm', file, text, at(PUBLISH_CALL));
     if (has(GLOBAL_REQUIRE)) add(quiet ? 'info' : 'high', 'hidden-names', 'hides how it loads other code', file, text, at(GLOBAL_REQUIRE));
     else if (has(HIDDEN_NAMES)) add(L('block', 'high'), 'hidden-names', 'hides the names of modules or addresses it uses', file, text, at(HIDDEN_NAMES));
-    else if (tiny) {
-      const pieces = hiddenWords(text);
+    else {
+      const pieces = hiddenWords(text, tiny);
       if (pieces !== -1) add(quiet ? 'info' : 'high', 'hidden-names', 'hides commands, modules or addresses in pieces or code', file, text, pieces);
     }
+    for (const [id, re, message] of TRICKS) if (has(re)) add(L('block', 'high'), id, message, file, text, at(re));
+    const odd = together(RUN_TEXT, ODD_SOURCE, 600);
+    if (odd !== -1) add(L('block', 'high'), 'odd-source', 'runs code that is kept in a picture or another file that should hold none', file, text, odd);
     if (has(LOGIN_FILES)) add(L('high', 'info'), 'login-files', 'can make itself start when you sign in', file, text, at(LOGIN_FILES));
-    if (tiny && has(RUN_REPLY) && has(SENDS) && proc) add(L('block', 'high'), 'remote-command', 'runs what a server sends back as a command', file, text, at(RUN_REPLY));
+    const reply = proc ? together(RUN_REPLY, SENDS, 1500) : -1;
+    if (reply !== -1) add(L('block', 'high'), 'remote-command', 'runs what a server sends back as a command', file, text, reply);
     if (inInstall && has(NO_CERT_CHECK)) add('medium', 'no-cert-check', 'install code stops checking who it is talking to', file, text, at(NO_CERT_CHECK));
-    if (has(PROGRAM_URL) && has(STARTS) && (inInstall || tiny)) add(quiet ? 'info' : 'high', 'program-download', 'links to a Windows program and can start programs', file, text, at(PROGRAM_URL));
-    if (tiny && has(SYSTEM_USERS) && has(SENDS)) add(quiet ? 'info' : 'high', 'system-users', 'reads the list of user accounts and uses the network', file, text, at(SYSTEM_USERS));
-    if (tiny && has(DECODES) && (has(EVALS) || (has(HIDDEN_EVALS) && !has(WASM)))) add(quiet ? 'info' : 'high', 'decode-and-eval', 'decodes text and builds code from text', file, text, at(HIDDEN_EVALS) === -1 ? at(EVALS) : at(HIDDEN_EVALS));
+    const program = inInstall && has(STARTS) ? at(PROGRAM_URL) : together(PROGRAM_URL, STARTS, 1500);
+    if (program !== -1) add(quiet ? 'info' : 'high', 'program-download', 'links to a Windows program and can start programs', file, text, program);
+    const users = together(SYSTEM_USERS, SENDS, 1000);
+    if (users !== -1) add(quiet ? 'info' : 'high', 'system-users', 'reads the list of user accounts and uses the network', file, text, users);
+    const decoded = Math.max(together(EVALS, DECODES, 1000), has(WASM) ? -1 : together(HIDDEN_EVALS, DECODES, 1000));
+    if (decoded !== -1) add(quiet ? 'info' : 'high', 'decode-and-eval', 'decodes text and builds code from text', file, text, decoded);
   }
   if (files.size <= 2 && !scanned) add('medium', 'empty', 'an empty package, often used to hold a name');
   else if (!scanned && commands.length === 0) add('info', 'no-code', 'contains no code that this scanner reads');

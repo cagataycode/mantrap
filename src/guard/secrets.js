@@ -1,10 +1,21 @@
 // Finds passwords and keys, known by their format or by the name next to them, and files that hold secrets.
-import { SECRETS } from '../shared/text.js';
+import { CREDENTIAL_PATHS, SECRETS } from '../shared/text.js';
 import { FORMATS, NAMED } from './secret-formats.js';
 import { sqlValues } from './sql-values.js';
 
 // Files a project keeps its secrets in. Templates such as .env.example are fine to read.
 export const SECRET_FILE = /(?:^|[\/\\:])(?:\.env(?:rc|\*)?|\.env\.(?!(?:example|sample|template|dist|defaults?|schema|test|ci)\b)[\w.*-]+|\.?secrets?\.(?:ya?ml|json|toml|env|ini)|credentials(?:\.(?:json|csv|ya?ml))?|service[-_]?account[\w-]*\.json|[\w.-]*(?:key|priv)[\w.-]*\.pem|(?:private|server|tls|ssl)[\w.-]*\.key)$/i;
+
+/** Reading these shows a key or password. The settings of ssh hold only names and addresses. */
+export const signInFile = (path) => (CREDENTIAL_PATHS.test(path) && !/\.ssh[\\/]+config$/.test(path)) || /\/(?:gh\/hosts\.yml|\.pgpass|\.pypirc)$/.test(path) || (/^(?:~|\$HOME|\/(?:home|Users|root))\/.*[?*[]/.test(path) && HOME_FILES.some(couldBe(path.replace(/^(?:~|\$HOME|\/root|\/(?:home|Users)\/[^/]+)\//, ''))));
+const HOME_FILES = ['.ssh/id_rsa', '.ssh/id_ed25519', '.aws/credentials', '.netrc', '.npmrc', '.git-credentials', '.docker/config.json', '.kube/config', '.config/gh/hosts.yml'];
+
+/** Can a file pattern such as .e* or .s?h/id_* mean this file? As in a shell, a star at the start leaves out names that begin with a dot. */
+export function couldBe(pattern) {
+  if (!/[?*[]/.test(pattern) || pattern.length > 200) return () => false;
+  const part = (p) => (/^[?*[]/.test(p) ? '(?!\\.)' : '') + p.replace(/\*+/g, '*').replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\[(?![^\]]+\])/g, '\\[');
+  try { const re = new RegExp(`^${pattern.split('/').map(part).join('/')}$`); return (name) => re.test(name); } catch { return () => false; }
+}
 
 // A service name, then an equals sign or similar, then a token. Same shape as in Gitleaks.
 const ASSIGN = String.raw`[ \t\w.-]{0,20}[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}`;

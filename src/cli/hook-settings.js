@@ -24,7 +24,7 @@ export function setHook(on, { flags, self }) {
     copyFileSync(file, `${file}.before-mantrap`);
   }
   s.hooks ??= {};
-  for (const ev of ['PreToolUse', 'PostToolUse']) {
+  for (const ev of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure']) {
     s.hooks[ev] = (s.hooks[ev] ?? []).map((g) => ({ ...g, hooks: (g.hooks ?? []).filter((h) => !ours(h)) })).filter((g) => g.hooks.length);
     if (on) {
       s.hooks[ev].push({ matcher: ev === 'PreToolUse' ? 'Bash|Monitor|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|WebFetch|mcp__.*' : 'Bash|Read|WebFetch|WebSearch|Grep|mcp__.*',
@@ -35,6 +35,6 @@ export function setHook(on, { flags, self }) {
   if (!Object.keys(s.hooks).length) delete s.hooks;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(s, null, 2) + '\n');
-  console.log(`${on ? 'Turned on' : 'Turned off'} in ${file}.${on ? ' Start a new Claude Code session, then type /hooks to check that it is listed.' : ''}`);
+  console.log(`${on ? 'Turned on' : 'Turned off'} in ${file}.${on ? ' Start a new Claude Code session, and say yes if it asks whether you trust this folder: until then it ignores the guard. Then type /hooks to check that it is listed.' : ''}`);
   return 0;
 }

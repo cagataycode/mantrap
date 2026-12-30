@@ -15,7 +15,10 @@ node eval/ask-jev.js out.json out.jev.json
 node eval/compare.js out.jev.json
 ```
 
+For Python, use `measure-python.js` in the same way, and add `python` at the end of the `ask-jev.js` command.
+
 - Datadog's collection is at [malicious-software-packages-dataset](https://github.com/DataDog/malicious-software-packages-dataset).
+- Python malware is in Datadog's collection and in [pypi_malregistry](https://github.com/lxyeternal/pypi_malregistry).
 - For NPMAnalysis, clone [its repository](https://github.com/lxyeternal/NPMAnalysis) and use this as the first step:
 
 ```sh
@@ -31,6 +34,15 @@ python3 eval/read-guard-sets.py nemotron train.jsonl > examples.jsonl
 node eval/measure-guard.js examples.jsonl
 node eval/check-guard.js    # a short hand-written check of the guard's questions to Jev
 ```
+
+The newest sets come from nine other datasets. `build-sets.py` names them, pins their versions and splits each into `tune` and `final`:
+
+```sh
+python3 eval/build-sets.py path/to/datasets path/to/sets
+JEV_CACHE=answers.jsonl node eval/measure-guard.js path/to/sets/tune.injections.jsonl
+```
+
+`JEV_CACHE` keeps Jev's answers in a file, so a second run asks only about what changed.
 
 ## Hidden instructions in local files
 
@@ -56,4 +68,4 @@ node eval/make-secret-formats.js path/to/clone > new.js && mv new.js src/guard/s
 
 ## Which examples to use
 
-`sets/` lists the packages and files we used. Tune rules only on the `.dev` lists, and keep the `.test` lists for a final check. The final test in the results used separate examples, which are not part of this repository; [NEXT.md](../NEXT.md) explains how to repeat it.
+`sets/` lists the packages and files we used. Tune rules only on the `.dev` and `.tune` lists, and keep the `.test` and `.final` lists for a final check. The `.final` lists were used once, on 30 December 2026. The final test in the results used separate examples, which are not part of this repository; [NEXT.md](../NEXT.md) explains how to repeat it.

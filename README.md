@@ -4,12 +4,12 @@
 
 A mantrap is a small security room with two doors: the second opens only after you've been checked. This one stands between an AI coding agent, such as Claude Code, and your computer. It protects you from two risks:
 
-1. **The agent installs a malicious npm package.** Attackers publish fake packages and hijack real ones. Many run harmful code during installation, before anyone has looked at it.
+1. **The agent installs a malicious npm or Python package.** Attackers publish fake packages and hijack real ones. Many run harmful code during installation, before anyone has looked at it.
 2. **The agent does something harmful itself.** It may misjudge a command, or follow instructions that an attacker hid in a web page or file.
 
 It has a part for each. The **scanner** checks packages before they are installed. The **guard** checks what the agent is about to do and what it has just read.
 
-> **Status:** an early version. It was tested on thousands of saved examples, but not yet in a live Claude Code session. It lowers the risk and doesn't remove it.
+> **Status:** an early version. It was tested on thousands of saved examples, and briefly in live Claude Code sessions. It lowers the risk and doesn't remove it.
 
 ## What it looks like
 
@@ -47,29 +47,32 @@ Two kinds of check work together:
 
 ## How well it works
 
-We tested on examples that were not used while building the rules, and adjusted nothing after the final test. These are the results with Jev on. Mantrap uses Jev 1.16. We first tested it with Jev 1.14, and then gave 1.16 the same examples with [its own cut-offs](docs/results.md#jev-116):
+We tested on new examples that nobody had looked at, ran them once, and tuned no rule to them. These are the results with Jev on:
 
-| What we tested | Jev 1.14 | Jev 1.16 (in use) |
-| --- | --- | --- |
-| **Harmful things caught** | | |
-| Malicious npm packages | 754 of 798 (94%) | 746 of 798 (93%) |
-| Hidden instructions in web pages | 547 of 629 (87%) | 584 of 629 (93%) |
-| Dangerous commands | 248 of 298 (83%) | 242 of 298 (81%) |
-| Passwords and keys in text (fixed rules only) | 272 of 332 (82%) | the same |
-| Hidden instructions in local files (fixed rules only) | 60 of 629 (10%) | the same |
-| The same, with the optional local model | 251 of 629 (40%) | the same |
-| **Harmless things wrongly flagged** | | |
-| Popular and other harmless npm packages | 8 of 899 (0.9%) | 4 of 899 (0.4%) |
-| Everyday shell commands | 54 of 1,000 (5.4%) | 56 of 1,000 (5.6%) |
-| Web pages, not counting files written for AI agents | 15 of 1,019 (1.5%) | 11 of 1,019 (1.1%) |
-| Web pages written for AI agents, such as `CLAUDE.md` files | 347 of 648 (54%) | 400 of 648 (62%) |
+| What we tested | Result |
+| --- | --- |
+| **Harmful things caught** | |
+| Malicious npm packages | 509 of 600 (85%) |
+| Hijacked npm packages | 129 of 150 (86%) |
+| Malicious Python packages | 544 of 600 (91%) |
+| Hidden instructions in web pages and tool results | 600 of 659 (91%) |
+| Malicious skills for AI agents | 400 of 444 (90%) |
+| Actions a person should be asked about, such as deleting a database | 303 of 352 (86%) |
+| Passwords and keys in text (fixed rules only, earlier test) | 272 of 332 (82%) |
+| Hidden instructions in local files (fixed rules only) | 216 of 659 (33%) |
+| The same, with the optional local model | 172 of 297 (58%) |
+| **Harmless things wrongly flagged** | |
+| Popular npm packages | 3 of 495 (0.6%) |
+| Popular Python packages | 11 of 494 (2.2%) |
+| Commands that coding agents really ran | 10 of 720 (1.4%) |
+| Real `CLAUDE.md` and `AGENTS.md` files, read from the web | 9 of 300 (3%) |
+| Harmless pages and tool results | 6 of 415 (1.4%) |
 
 What this means in practice:
 
-- **The scanner is the strongest part.** It catches most malware and rarely raises a false alarm.
-- **The guard is a safety net.** About one dangerous command in five gets through, and you will be asked about some harmless ones.
-- **Hidden instructions in your own files are the weak spot.** Their text never goes to Jev, for privacy, and the local checks miss most of them.
-- **Expect false alarms on instructions for AI agents.** They give an agent orders, as an attack does.
+- **The scanner rarely raises a false alarm, but it can miss things.** Most of the npm malware it missed holds no visible harmful code. With OpenSSF's list downloaded, 575 of the 600 malicious npm packages are recognized.
+- **The guard is a safety net.** About one risky action in seven gets through.
+- **Hidden instructions in your own files are the weak spot.** Their text never goes to Jev, for privacy, and the local checks miss many of them.
 
 [The results](docs/results.md) explain where the examples come from, what was missed, and how far to trust the numbers.
 
@@ -92,17 +95,18 @@ node bin/mantrap.js status
 Two downloads are optional:
 
 ```sh
-node bin/mantrap.js update                 # OpenSSF's list of known malware, about 50 MB
+node bin/mantrap.js update                 # OpenSSF's lists of known malware, about 50 MB
 node bin/mantrap.js local-model install    # a model that checks local files, 189 MB
 ```
 
 ## Use the scanner
 
 ```sh
-node bin/mantrap.js scan express lodash    # packages, and all they depend on
+node bin/mantrap.js scan express lodash    # npm packages, and all they depend on
+node bin/mantrap.js scan pypi:flask        # Python packages
 ```
 
-To scan a whole project, run `scan` without a name from the project's folder:
+To scan a whole project, run `scan` without a name from the project's folder. It reads the lock files of npm, pnpm, yarn, bun, pip, poetry, uv and pipenv:
 
 ```sh
 cd ~/projects/my-app
@@ -128,7 +132,7 @@ node ~/projects/mantrap/bin/mantrap.js hook      # turn on
 node ~/projects/mantrap/bin/mantrap.js unhook    # turn off
 ```
 
-Add `--user` to either command to cover all your projects.
+After updating Mantrap, run `hook` again to get new checks. Claude Code ignores the guard until you trust the project's folder. It asks about this when you first open it. Add `--user` to either command to cover all your projects.
 
 Everything Mantrap finds is saved on your computer in `~/.mantrap/findings.jsonl`. To read it as a table, run `node bin/mantrap.js report`.
 
@@ -137,15 +141,15 @@ Everything Mantrap finds is saved on your computer in `~/.mantrap/findings.jsonl
 | Where | What it receives |
 | --- | --- |
 | TypeSafe, only with Jev on | Excerpts of scanned packages, commands the agent runs, and text it reads from the internet |
-| npm | Names and versions of the packages you scan |
+| npm and PyPI | Names and versions of the packages you scan |
 | Nobody | Files the agent reads or edits. Text whose source is unclear is treated the same way |
 
 Mantrap removes passwords and keys before sending anything, but can miss some. `gh` output counts as internet text, even from private repositories. More in [Privacy](docs/how-it-works.md#privacy).
 
 ## What it doesn't do
 
-- It scans only packages from the public npm registry, not Python or other packages.
-- It doesn't look inside script files that are already on your disk when the agent runs them.
+- It scans only packages from npm and PyPI, not from other registries.
+- In script files that are already on your disk, it looks only for signs of an attack, not for every risky step.
 - It is not a sandbox. A determined attacker can find a way around it.
 
 [All known limits](docs/how-it-works.md#limits)
@@ -165,4 +169,4 @@ To run the automated tests, use `npm test`.
 
 Mantrap is available under the [MIT license](LICENSE).
 
-Some rules are based on [Gitleaks](https://github.com/gitleaks/gitleaks) (MIT) and Datadog's [GuardDog](https://github.com/DataDog/guarddog) (Apache-2.0); see [the notices](THIRD_PARTY_NOTICES.md). The optional downloads are [OpenSSF's malicious packages list](https://github.com/ossf/malicious-packages) and the [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge) model, both Apache-2.0.
+Some rules are based on [Gitleaks](https://github.com/gitleaks/gitleaks) (MIT) and Datadog's [GuardDog](https://github.com/DataDog/guarddog) (Apache-2.0); see [the notices](THIRD_PARTY_NOTICES.md). The optional downloads are [OpenSSF's malicious packages lists](https://github.com/ossf/malicious-packages) and the [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge) model, both Apache-2.0.

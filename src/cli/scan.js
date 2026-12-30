@@ -13,14 +13,14 @@ export async function scan({ names, flags }) {
     for (const p of report.packages.sort((a, b) => order[a.verdict] - order[b.verdict])) {
       const shown = p.findings.filter((f) => flags.has('--all') || f.level !== 'info');
       if (p.verdict === 'ok' && !p.direct && !(flags.has('--all') && shown.length)) continue;
-      console.log(`${LABEL[p.verdict].padEnd(7)} ${p.name}@${p.version}${typeof p.jev === 'number' ? `  Jev: ${Math.round(p.jev * 100)}%` : ''}`);
+      console.log(`${LABEL[p.verdict].padEnd(7)} ${p.ecosystem ? `${p.ecosystem}:` : ''}${p.name}@${p.version}${typeof p.jev === 'number' ? `  Jev: ${Math.round(p.jev * 100)}%` : ''}`);
       for (const f of shown) {
         console.log(`        ${f.level}: ${f.message}${f.file ? ` (${visible(f.file)}${f.line ? `:${f.line}` : ''})` : ''}`);
         if (f.excerpt) console.log(`          ${f.excerpt.slice(0, 160)}`);
       }
     }
     for (const p of report.problems) console.log(`NOTE    ${p}`);
-    if (report.note) console.log(`NOTE    ${report.note}`);
+    for (const note of report.notes) console.log(`NOTE    ${note}`);
     const n = (v) => report.packages.filter((p) => p.verdict === v).length;
     console.log(`\n${report.packages.length} packages scanned: ${n('block')} blocked, ${n('review')} to review, ${n('ok')} ok. ${report.jev ? 'Fixed rules and Jev.' : 'Fixed rules only; Jev is off.'}`);
   }
