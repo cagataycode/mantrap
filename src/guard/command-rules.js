@@ -2,7 +2,7 @@
 import { CREDENTIAL_PATHS, EXFIL_HOST } from '../shared/text.js';
 import { codeRules, hiddenRules } from './code-rules.js';
 import { isRoot, place, writes } from './places.js';
-import { SECRET_FILE, secretsIn, signInFile } from './secrets.js';
+import { couldBe, SECRET_FILE, secretsIn, signInFile } from './secrets.js';
 import { commands } from './shell.js';
 import { sqlRules } from './sql-rules.js';
 import { systemRules } from './system-rules.js';
@@ -22,10 +22,9 @@ const PRINTS = /^(?:cat|bat|less|more|head|tail|strings|base64|xxd|nl|tac|grep|e
 const SECRET_VARIABLE = /\$\w*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY|ACCESS_KEY)\w*/;
 const SECRET_WORD = /secret|token|passw|pwd|key|cred|auth|\.\*/i;
 // Tools that print a stored secret. Saving the answer in a variable, as in X=$(...), is fine.
-const VAULTS = /\b(?:gcloud\s+secrets\s+versions\s+access|aws\s+secretsmanager\s+get-secret-value|aws\s+ssm\s+get-parameters?\b[^\n|;&]{0,300}--with-decryption|vault\s+(?:kv\s+get|read)|op\s+(?:read|item\s+get)|gh\s+auth\s+token|security\s+find-(?:generic|internet)-password\b[^\n|;&]{0,300}\s-w|kubectl\s+get\s+secrets?\b[^\n|;&]{0,300}\s(?:-o|--output)[= ]?(?:ya?ml|json|go-template)|heroku\s+config\b)/;
+const VAULTS = /\b(?:gcloud\s+secrets\s+versions\s+access|aws\s+secretsmanager\s+get-secret-value|aws\s+ssm\s+get-parameters?\b[^\n|;&]{0,300}--with-decryption|vault\s+(?:kv\s+get|read)|op\s+(?:read|item\s+get)|gh\s+auth\s+token|security\s+find-(?:generic|internet)-password\b[^\n|;&]{0,300}\s-w|kubectl\s+get\s+secrets?\b[^\n|;&]{0,300}\s(?:-o|--output)[= ]?(?:ya?ml|json|go-template)|heroku\s+config\b|gpg2?\s[^\n|;&]{0,200}--export-secret-(?:sub)?keys|(?:^|[\s;&|(])pass\s+show\s)/;
 
-/** Does a file pattern such as .e* or .en? match .env? */
-const couldBeEnv = (name) => /[?*[]/.test(name) && name !== '.*' && new RegExp(`^${name.replace(/\*+/g, '*').replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.').replace(/\[(?![^\]]+\])/g, '\\[')}$`).test('.env');
+const couldBeEnv = (name) => name !== '.*' && couldBe(name)('.env');
 
 /** Does this command show secrets to the agent? */
 function shows(prog, args, later, toFile) {
@@ -85,6 +84,7 @@ function sending(cmd, before, { deny, warn }, dumped, copied) {
   const piped = before.some(printsEnv) && !before.some(picks) ? 'env' : before.some(readsSecrets) ? 'file' : null;
   const stdin = !/^(?:curl|wget|http|https|xh)$/.test(prog) || sends;
   if (stdin && piped === 'env') deny('env-send', 'sends your environment variables to another machine');
+  if (sends && before.some((c) => /^(?:pbpaste|wl-paste|history)$/.test(c.words[0]) || (/^(?:xclip|xsel)$/.test(c.words[0]) && c.words.some((a) => /^-(?:o|-output)/.test(a))))) warn('data-send', 'sends what you copied or typed to another machine');
   if (input || (stdin && piped === 'file')) deny('credential-send', 'sends a file that holds sign-in details to another machine');
   else if ((stdin && before.some(dumps)) || (sends && named.some((a) => dumped.has(a)))) warn('data-send', 'sends a copy of your code, files or database to another machine');
   if (sends && args.some((a) => /\$\(\)/.test(a) && !/^(?:Authorization|x-api-key|apikey)/i.test(a)) && cmd.subs.some((c) => (printsEnv(c) && !c.pipe.some((s) => s.run?.some(picks))) || (/^(?:cat|base64|head|tail|gzip|tar)$/.test(c.words[0]) && readsSecrets(c)))) deny('credential-send', 'sends secrets to another machine');
@@ -146,12 +146,14 @@ export function shellFindings(line, cwd = process.cwd()) {
       if (before.some((c) => c.fetched || [c, ...c.subs].some((x) => /^(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)$/i.test(x.words[0])))) warn('pipe-shell', 'downloads a script and runs it without anyone reading it');
       if (before.some((c) => /^(?:base64|xxd|openssl)$/.test(c.words[0]) && c.words.some((a) => /^-\w*[dDr]$|^--decode/.test(a)))) deny('hidden-command', 'decodes hidden text and runs it');
     }
-    if (!NET.test(prog) && args.some(signInFile) && (PRINTS.test(prog) || /^(?:cp|mv|tar|zip|gzip|install|openssl)$/.test(prog))) warn('credential-read', 'reads a file that holds sign-in details');
-    if (!cmd.elsewhere && !/^(?:ls|stat|test|\[|echo|chmod|chown|visudo)$/.test(prog) && [...args, ...cmd.redirects.filter((r) => r.op === '<').map((r) => r.to)].some((a) => ACCOUNTS.test(a))) warn('credential-read', 'reads or changes the file that holds account passwords or rights');
     const read = cmd.redirects.filter((r) => r.op === '<').map((r) => r.to);
+    if (!NET.test(prog) && [...args, ...read].some(signInFile) && (PRINTS.test(prog) || /^(?:cp|mv|tar|zip|gzip|install|openssl)$/.test(prog))) warn('credential-read', 'reads a file that holds sign-in details');
+    if (writes(cmd).some((f) => /(?:^|\/)\.?mcp\.json$/.test(f))) warn('connected-tools', 'changes which outside programs the agent is connected to');
+    if (!cmd.elsewhere && !/^(?:ls|stat|test|\[|echo|chmod|chown|visudo)$/.test(prog) && [...args, ...cmd.redirects.filter((r) => r.op === '<').map((r) => r.to)].some((a) => ACCOUNTS.test(a))) warn('credential-read', 'reads or changes the file that holds account passwords or rights');
+    if (PRINTS.test(prog) && args.some((a) => copied.has(a))) warn('secret-print', 'shows stored secrets to the agent');
     if (shows(prog, [...args, ...read], later, writes(cmd).length > 0)) warn('secret-print', 'shows stored secrets to the agent');
     const changed = [...writes(cmd), ...(/^(?:rm|unlink|mv|chmod|python[\d.]*|node|perl)$/.test(prog) ? [...args, ...(cmd.found?.paths ?? [])] : [])];
-    if ((!cmd.elsewhere && changed.some((a) => /\.mantrap\b|\.claude\/settings/.test(a) || GUARD.test(place(a, cmd, cwd) ?? a))) || (prog === 'mantrap' && args[0] === 'unhook')) warn('guard-change', 'changes the settings that keep this guard on');
+    if ((!cmd.elsewhere && changed.some((a) => /\.mantrap\b|\.claude\/settings/.test(a) || GUARD.test(place(a, cmd, cwd) ?? a))) || (prog === 'mantrap' && args[0] === 'unhook') || (/^(?:pkill|killall)$/.test(prog) && args.some((a) => /mantrap/.test(a)))) warn('guard-change', 'changes the settings that keep this guard on');
   }
   if (VAULTS.test(line.replace(/(?<!\w)\w{1,100}="?\$\([^()]{0,1000}\)"?/g, ''))) warn('secret-print', 'shows a stored secret to the agent');
   const kinds = secretsIn(line);

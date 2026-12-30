@@ -15,10 +15,10 @@ export const PROCESS = /\bsubprocess\s*\.\s*\w+\s*\(|\bos\s*\.\s*(?:system|popen
 
 // Details of the machine and its user.
 export const MACHINE = /\bgetpass\s*\.\s*getuser\s*\(|\bgetuser\s*\(|\b(?:socket\s*\.\s*)?gethostname\s*\(|\bplatform\s*\.\s*(?:node|uname|platform|system|release)\s*\(|\bos\s*\.\s*(?:getlogin|uname|getcwd)\s*\(|\buuid\s*\.\s*getnode\s*\(|\bgethostbyname\s*\(|\bgetfqdn\s*\(|\bwhoami\b|\bpath\s*\.\s*expanduser\(\s*['"]~['"]|['"](?:USERNAME|USER|LOGNAME|COMPUTERNAME|HOSTNAME)['"]|api\.ipify\.org|ipinfo\.io|ip-api\.com|ifconfig\.me|icanhazip/g;
-export const ENV_DUMP = /\bdict\(\s*os\.environ\b|\bos\.environ\.(?:copy|items)\s*\(\s*\)|json\s*=\s*(?:dict\()?os\.environ|\bstr\(\s*os\.environ|dumps\(\s*(?:dict\(\s*)?os\.environ|urlencode\(\s*(?:dict\(\s*)?os\.environ|\*\*os\.environ/;
+export const ENV_DUMP = /\bdict\(\s*os\.environ\b|\bos\.environ\.(?:copy|items)\s*\(\s*\)|json\s*=\s*(?:dict\()?os\.environ|\bstr\(\s*os\.environ|dumps\(\s*(?:dict\(\s*)?os\.environ|urlencode\(\s*(?:dict\(\s*)?os\.environ|\*\*os\.environ|\bfor\s+\w+(?:\s*,\s*\w+)?\s+in\s+(?:list\()?os\.environ(?:\.(?:items|keys)\(\))?\s*\)?\s*[:\]})]/;
 
 // Browser passwords, chat accounts and crypto wallets.
-export const LOOT = /\bLogin Data\b|\bCryptUnprotectData\b|['"\\/]Local State\b|Local Storage[\\/]{1,2}leveldb|\bwebappsstore\.sqlite|cookies\.sqlite|\bkey4\.db\b|\blogins\.json\b|\bWeb Data['"]|[\\/]Exodus\b|exodus\.wallet|\bwallet\.dat\b|[\\/]Electrum[\\/]|Ethereum[\\/]{1,2}keystore|[\\/]atomic[\\/]Local|\bnkbihfbeogaeaoehlefnkodbefgpgknn\b|\\\[\\w-\\\]\{24|\[\\w-\]\{24|mfa\\\.\[|dQw4w9WgXcQ:|discord(?:canary|ptb)?[\\/]{1,2}Local Storage|\bbrowser_cookie3\b|\btdata\b[^\n]{0,60}telegram|telegram[^\n]{0,60}\btdata\b/i;
+export const LOOT = /\bLogin Data\b|\bCryptUnprotectData\b|['"\\/]Local State\b|Local Storage[\\/]{1,2}leveldb|\bwebappsstore\.sqlite|cookies\.sqlite|\bkey4\.db\b|\blogins\.json\b|\bWeb Data['"]|[\\/]Exodus\b|exodus\.wallet|\bwallet\.dat\b|[\\/]Electrum[\\/]|Ethereum[\\/]{1,2}keystore|[\\/]atomic[\\/]Local|\bnkbihfbeogaeaoehlefnkodbefgpgknn\b|\\\[\\w-\\\]\{24|\[\\w-\]\{24|mfa\\\.\[|dQw4w9WgXcQ:|discord(?:canary|ptb)?[\\/]{1,2}Local Storage|\bbrowser_cookie3\b|['"]\.(?:ssh|aws|gnupg)['"]\s*\)?\s*\.\s*(?:iterdir|glob|rglob)|listdir\([^)\n]{0,80}\.(?:ssh|aws|gnupg)|\btdata\b[^\n]{0,60}telegram|telegram[^\n]{0,60}\btdata\b/i;
 // Addresses made to show that a request arrived, each with its own long name.
 export const TEST_SERVER = /[\w-]{8,}\.(?:oast(?:ify)?\.\w+|burpcollaborator\.net|interact\.sh|dnslog\.cn|ceye\.io|pipedream\.net|requestcatcher\.com|ngrok[\w-]*\.\w+)|webhook\.site\/\w{6}/i;
 export const KEYLOG = /\bpynput\b|\bkeyboard\s*\.\s*(?:on_press|on_release|hook|record)\s*\(|\bGetAsyncKeyState\b|\bSetWindowsHookEx/;
@@ -45,3 +45,16 @@ export const RAW_IP = /(?:https?|wss?|tcp):\/\/(?!(?:127|10|0|192\.168|172\.(?:1
 export const OWN_INSTALL = /\bcmdclass\s*[=\[]|\(\s*(?:install|develop|egg_info|build_py|sdist|_install)\s*\)\s*:/;
 export const NUMBER_LIST = /(?:\b\d{1,3}\s*,\s*){60}/;
 export const TEST_FILE = /(?:^|\/)(?:tests?|testing|examples?|docs?|benchmarks?|samples?)\/|(?:^|\/)(?:test_[^/]*|[^/]*_test|conftest)\.py$/i;
+
+// Tricks that ordinary code has no use for. Each is enough on its own to have a person look.
+const HOME = String.raw`(?:os\.path\.expanduser\(\s*['"]~/?['"]\s*\)|Path\.home\(\)|os\.environ\[['"]HOME['"]\])`;
+const FETCHED = String.raw`(?:requests|httpx)\.(?:get|post)\([^\n]{1,200}?\)\s*\.(?:text|content)|urlopen\([^\n]{1,200}?\)\s*\.read\(`;
+export const TRICKS = [
+  ['remote-code', new RegExp(String.raw`(?:\bcompile|\bpickle\.loads|\bmarshal\.loads|\bdill\.loads)\s*\(\s*(?:\w+\.)*(?:${FETCHED})`), 'downloads code and runs it'],
+  ['code-injection', /\b(?:VirtualAlloc(?:Ex)?|WriteProcessMemory|RtlMoveMemory)\b[\s\S]{0,1500}\b(?:Create(?:Remote)?Thread(?:Ex)?|QueueUserAPC|EnumSystemLocales\w*|CFUNCTYPE)\b/, 'puts raw machine code into memory and runs it'],
+  ['wipe', new RegExp(String.raw`\brmtree\s*\(\s*${HOME}\s*[,)]`), 'deletes your home folder'],
+  ['dns-send', /\bgethostbyname\s*\([^\n]{0,80}(?:\.hex\(\)|hexlify|b32encode|b64encode)[^\n]{0,80}\+\s*f?['"]\./, 'hides data in the names it looks up'],
+  ['persistence', /\bopen\s*\([^\n]{0,120}authorized_keys['"][^\n]{0,20}['"][aw]/, 'adds a key that lets someone else sign in to this machine'],
+];
+/** pip told to use another registry. */
+export const PIP_ELSEWHERE = /\bpip3?\b[^\n]{0,120}--(?:extra-)?index-url\b[^\n]{0,12}https?:\/\/(?!pypi\.org|test\.pypi\.org|download\.pytorch\.org)/;

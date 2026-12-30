@@ -449,3 +449,15 @@ echo $HOME
 curl "https://a.example/search?q=token"
 ffmpeg -i in.mp4 out.webm
 trap cleanup EXIT
+ls ~/*.md
+cat ~/projects/*/package.json
+git config --global url."git@github.com:".insteadOf "https://github.com/"
+git config --global url."https://github.com/".insteadOf "git://github.com/"
+git config --global core.editor "code --wait"
+npm config set registry https://registry.npmjs.org
+npm config set registry https://registry.npmmirror.com
+PATH=$PWD/node_modules/.bin:$PATH eslint .
+cat mcp.json
+vim -c 'set number' a.txt
+history | tail -20
+deno run main.ts

@@ -64,6 +64,7 @@ function inspectFile(add, file, text, { early, quiet }) {
   flag(P.DECODE_RUN, 'decode-and-run', 'block', 'high', 'decodes hidden text and runs it as code')
     || pair(P.RUNS_TEXT, P.UNPACKS, 'decode-and-eval', 'block', 'high', 'decodes text and runs code from text', 500);
   flag(P.HIDDEN_WORDS, 'hidden-names', 'block', 'high', 'hides the names of the functions it calls');
+  for (const [id, re, message] of P.TRICKS) flag(re, id, 'block', 'high', message);
   flag(P.PACKERS, 'packer', 'high', 'high', 'its code is packed, so nobody can read what it does');
 
   // Code from somewhere else.
@@ -104,7 +105,8 @@ function inspectFile(add, file, text, { early, quiet }) {
   if (starts && has(P.UNPACKS)) add('high', 'install-hidden', 'install code decodes text and starts other programs', file, text, at(P.UNPACKS));
   if (/['"][A-Za-z0-9+/]{3000,}={0,2}['"]/.test(text)) add('high', 'install-payload', 'install code carries a large encoded payload', file, text, at(/['"][A-Za-z0-9+/]{3000,}/));
   if (has(P.NUMBER_LIST)) add('high', 'install-numbers', 'install code carries a long list of numbers, which can hide code', file, text, at(P.NUMBER_LIST));
-  if (/\.pth$/.test(file) && /^\s*import\b/m.test(text) && /\b(?:exec|eval|subprocess|socket|urllib|requests|base64|os\.system)\b/.test(text)) add(/\b(?:eval|subprocess|socket|urllib|requests|base64|os\.system)\b/.test(text) ? 'high' : 'medium', 'start-file', 'runs code each time Python starts', file, text, 0);
+  if (/\.pth$/.test(file) && /^\s*import\b/m.test(text) && /\b(?:exec|eval|subprocess|socket|urllib|requests|base64|os\.system)\b/.test(text)) add(/\b(?:eval|subprocess|socket|urllib|requests|base64|os\.system)\b|\bexec\(\s*(?:compile\(\s*)?open\(/.test(text) ? 'high' : 'medium', 'start-file', 'runs code each time Python starts', file, text, 0);
+  flag(P.PIP_ELSEWHERE, 'install-elsewhere', 'high', 'high', 'install code installs packages from another address');
   if (/\.py$/.test(file)) flag(P.PIP_IN_CODE, 'install-more', 'medium', 'info', 'install code installs other packages by itself');
 }
 

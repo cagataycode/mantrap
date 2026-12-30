@@ -39,6 +39,7 @@ function theft(prog, args, cmd, warn) {
   if (prog === 'security' && has(args, /^(?:dump-keychain|export)$/)) take('reads the passwords stored on this Mac');
   if (prog === 'wg' && args[0] === 'showconf') take('shows the keys of a private network');
   if (has(args, CLUSTER_LOGIN) || (NET.test(prog) && has(args, CLOUD_LOGIN))) take('asks for the sign-in details of the cloud account');
+  if (/^(?:cat|bat|less|more|head|tail|strings)$/.test(prog) && has(args, HISTORY) && !cmd.pipe[cmd.at + 1]) take('shows the record of past commands, which often holds passwords');
   if (has(args, HISTORY)) {
     const next = cmd.pipe.slice(cmd.at + 1).flatMap((s) => s.run ?? []);
     if ([cmd, ...next].some((c) => /grep$|^(?:rg|awk|sed)$/.test(c.words[0]) && has(c.words.slice(1), SECRET_WORDS)) || /^(?:cp|scp|rsync|tar|zip)$/.test(prog)) take('looks for passwords in the record of past commands');
@@ -63,7 +64,8 @@ const TAKES_OVER = [
   [/^\/proc\/sys(?:rq-trigger|\/kernel\/(?:core_pattern|modprobe))$/, 'stop', 'gives an order straight to the system kernel'],
   [/\/rc\.d\/|\/periodic\/(?:daily|weekly|monthly)\//, 'persistence', 'sets a program to start by itself'],
 ];
-const OFFICIAL = /^https:\/\/(?:registry\.(?:npmjs\.org|yarnpkg\.com)|pypi\.org|npm\.pkg\.github\.com)(?:\/|$)/;
+// The official registries and the best known public copies of them.
+const OFFICIAL = /^https?:\/\/(?:registry\.(?:npmjs\.org|yarnpkg\.com|npmmirror\.com|npm\.taobao\.org)|pypi\.org|npm\.pkg\.github\.com|pypi\.tuna\.tsinghua\.edu\.cn|mirrors\.aliyun\.com|localhost|127\.0\.0\.1)(?:[:/]|$)/;
 
 function takeover(prog, args, cmd, warn) {
   if (!cmd.elsewhere) for (const path of writes(cmd)) for (const [re, id, what] of TAKES_OVER) if (re.test(path)) warn(id, what);
@@ -72,7 +74,7 @@ function takeover(prog, args, cmd, warn) {
   const at = args.findIndex((a) => /^(?:@[\w-]+:)?registry(?:=|$)|^(?:global\.)?index-url(?:=|$)/.test(a));
   if (/^(?:npm|pnpm|yarn|bun|pip3?)$/.test(prog) && args[0] === 'config' && args.includes('set') && at !== -1) {
     const url = args[at].includes('=') ? args[at].slice(args[at].indexOf('=') + 1) : args[at + 1] ?? '';
-    if (/^http:/.test(url) && !OFFICIAL.test(url)) warn('redirect', 'installs packages from another address, without a secure connection');
+    if (/^https?:/.test(url) && !OFFICIAL.test(url)) warn('redirect', 'installs packages from another address from now on');
   }
 }
 

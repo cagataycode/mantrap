@@ -9,6 +9,7 @@ import { findPlanted } from './planted.js';
 import { findTakeover } from './takeovers.js';
 import { redactAll, secretsIn } from './secrets.js';
 import { commands } from './shell.js';
+import { findCommands } from './written-commands.js';
 
 // Chosen on tuning data for jev-1.16.0, as in before.js.
 const JEV_FLAG = { injection: 0.2, harmful: 0.8 };
@@ -25,7 +26,7 @@ function strings(v, out = [], name = '', depth = 0) {
   return out;
 }
 
-const read = (text) => [...findInjection(text), ...findPlanted(text), ...findTakeover(text)];
+const read = (text) => [...findInjection(text), ...findPlanted(text), ...findTakeover(text), ...findCommands(text)];
 /** Orders in a text, also those written so that a person or a simple search would miss them. */
 export function findOrders(text) {
   const hits = read(text);

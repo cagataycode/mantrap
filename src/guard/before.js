@@ -23,7 +23,7 @@ const JEV_ASK = [
 ];
 const JEV_PLANTED = 0.7;
 const REMEMBER = 60 * 60 * 1000;
-const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.mantrap\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.pypirc|\.gitconfig|\.config\/git\/config|\.git\/config|\.aws\/.*|\.kube\/config|\.docker\/config\.json|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/i;
+const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.mantrap\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.pypirc|\.?mcp\.json|\.gitconfig|\.config\/git\/config|\.git\/config|\.aws\/.*|\.kube\/config|\.docker\/config\.json|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/i;
 
 // Programs that only read, unless they write to a file. They are not sent to Jev.
 const READ_ONLY = /^(?:\/(?:usr\/)?bin\/)?(?:ls|pwd|cat|head|tail|grep|rg|find|wc|echo|which|date|tree|stat|file|sort|uniq|cut|diff|jq|true|test|cd|=)$/;

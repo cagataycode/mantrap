@@ -10,7 +10,7 @@ import { lookalike } from './lookalike.js';
 import {
   CODE, MAX_FILE, NETWORK, PROCESS, ENV_ALL, ENV_DUMP, HOST_INFO, RAW_IP, EXFIL_INBOX, SECRETS_WORKFLOW, SPREAD_LOOP, CLOUD_META, DECODE_RUN, PIPE_SHELL, RUN_TEXT, FETCHING, SHELL_SEND, PERSIST, REVERSE_SHELL, AGENT_ABUSE, SELF_SPREAD, REPO_TAKEOVER, CRYPTO_SWAP, CLIPBOARD, TEST_FILE, OS_MODULE, OS_CALL, EVAL_CALL,
   PUBLISH_CALL, WRITE_MANIFEST, GLOBAL_REQUIRE, PACKED, DECODES, EVALS, HIDDEN_EVALS, WASM, SYSTEM_USERS, SENDS, HIDDEN_NAMES, PROGRAM_URL, STARTS,
-  LOGIN_FILES, RUN_REPLY, NO_CERT_CHECK, SHELL_TEXT,
+  LOGIN_FILES, ODD_SOURCE, TRICKS, RUN_REPLY, NO_CERT_CHECK, SHELL_TEXT,
 } from './patterns.js';
 
 export function obfuscated(text) {
@@ -35,7 +35,7 @@ export function obfuscated(text) {
 
 /** Shell commands, module names or addresses that only show once the text is put back together. */
 function hiddenWords(text, tiny) {
-  const words = /child_process|rundll32|https?:\/\/|powershell/gi;
+  const words = /child_process|rundll32|https?:\/\/|powershell|\.npmrc|id_rsa/gi;
   const joined = tiny ? text.replace(/(['"])\s*\+\s*\1/g, '') : text; // large files split long texts for other reasons
   if (joined.length < text.length) {
     const before = new Set((text.match(words) ?? []).map((w) => w.toLowerCase()));
@@ -122,7 +122,7 @@ export function inspectPackage({ name }, { files, links }) {
   for (const k of ['preinstall', 'install', 'postinstall']) if (typeof manifest.scripts?.[k] === 'string') scripts[k] = manifest.scripts[k];
   // "npm run x" inside an install script runs another script from the same file.
   for (const [k, cmd] of Object.entries(scripts)) {
-    for (const m of cmd.matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run(?:-script)?\s+)?([\w:.-]+)/g)) {
+    for (const m of cmd.matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run(?:-script)?\s+)?(?:-[\w-]+\s+)*([\w:.]+[\w:.-]*)/g)) {
       const inner = manifest.scripts?.[m[1]];
       if (typeof inner === 'string' && !(m[1] in scripts)) scripts[`${k} > ${m[1]}`] = inner;
     }
@@ -142,7 +142,7 @@ export function inspectPackage({ name }, { files, links }) {
   for (const [hook, cmd] of Object.entries(live)) {
     if (PIPE_SHELL.test(cmd)) add('block', 'install-pipe-shell', `the ${hook} script downloads code and runs it straight away`, 'package.json', cmd, 0);
     else if (/\b(?:curl|wget|nslookup|dig|Invoke-WebRequest|powershell|mshta|certutil)\b/i.test(cmd)) add('high', 'install-network', `the ${hook} script contacts the network from the shell`, 'package.json', cmd, 0);
-    if (/\bnode\s+(?:-e|--eval)\b/.test(cmd) && cmd.length > 200) add('high', 'install-inline', `the ${hook} script holds a long inline program`, 'package.json', cmd, 0);
+    if (/\bnode\s+(?:-e|--eval)\b/.test(cmd) && (cmd.length > 200 || NETWORK.test(cmd))) add('high', 'install-inline', `the ${hook} script holds an inline program that is long or uses the network`, 'package.json', cmd, 0);
     if (/\bbun\s+(?:run\s+)?\S+\.[cm]?js\b|\bbunx?\s+install\b/.test(cmd)) add('medium', 'install-bun', `the ${hook} script uses a second runtime`, 'package.json', cmd, 0);
     const missing = /\bnode\s+(?!-)(\S+)/.exec(cmd)?.[1];
     if (missing && ![missing, `${missing}.js`, `${missing}/index.js`].some((p) => files.has(posix.normalize(p.replace(/['"]/g, ''))))) add('medium', 'install-missing', `the ${hook} script runs a file that isn't in the package`, 'package.json', cmd, 0);
@@ -232,6 +232,9 @@ export function inspectPackage({ name }, { files, links }) {
       const pieces = hiddenWords(text, tiny);
       if (pieces !== -1) add(quiet ? 'info' : 'high', 'hidden-names', 'hides commands, modules or addresses in pieces or code', file, text, pieces);
     }
+    for (const [id, re, message] of TRICKS) if (has(re)) add(L('block', 'high'), id, message, file, text, at(re));
+    const odd = together(RUN_TEXT, ODD_SOURCE, 600);
+    if (odd !== -1) add(L('block', 'high'), 'odd-source', 'runs code that is kept in a picture or another file that should hold none', file, text, odd);
     if (has(LOGIN_FILES)) add(L('high', 'info'), 'login-files', 'can make itself start when you sign in', file, text, at(LOGIN_FILES));
     const reply = proc ? together(RUN_REPLY, SENDS, 1500) : -1;
     if (reply !== -1) add(L('block', 'high'), 'remote-command', 'runs what a server sends back as a command', file, text, reply);

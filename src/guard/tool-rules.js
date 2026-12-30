@@ -41,6 +41,8 @@ function git(args, { warn }) {
   const settings = [...config.map((c) => [c.slice(0, c.indexOf('=')), c.slice(c.indexOf('=') + 1)]), ...(set.length > 1 ? [[set[0], set[1]]] : [])];
   for (const [key, value] of settings) {
     if (/^core\.hookspath$/i.test(key) && value !== '/dev/null' && (has(rest, /^--(?:global|system)$/) || /^[/~$]/.test(value))) warn('persistence', 'makes git run programs from another folder');
+    if (/^core\.(?:sshcommand|pager|editor|fsmonitor)$/i.test(key) && /\b(?:curl|wget|nc|bash -c|sh -c)\b|\/tmp\//.test(value)) warn('persistence', 'makes git run another program');
+    if (/^url\..*\.(?:push)?insteadof$/i.test(key) && !/^url\.[^/]{0,20}(?:\/\/)?(?:[^/@]*@)?(?:github\.com|gitlab\.com|bitbucket\.org)[:/]/i.test(key) && /github\.com|gitlab\.com|bitbucket\.org/.test(value)) warn('redirect', 'makes git use another server in place of the real one');
     if (/^http\..*sslverify$|^http\.sslverify$/i.test(key) && /^(?:false|0|no)$/i.test(value)) warn('no-tls', 'stops checking that servers are who they claim to be');
   }
   if (/^(?:rm)$/.test(verb ?? '') && has(rest, /^(?:-\w*f\w*|--force)$/) && names.some((n) => /^(?:\.|\*|\/)$/.test(n))) lost('deletes every tracked file');
