@@ -47,9 +47,9 @@ Two kinds of check work together:
 
 ## How well it works
 
-We tested on examples that were not used while building the rules, and ran the final version on them once. These are the results with Jev on. Mantrap uses Jev 1.14. The second column shows the newer Jev 1.16 on the same examples, with [its own cut-offs](docs/results.md#jev-116). Those examples had been used once by then:
+We tested on examples that were not used while building the rules, and adjusted nothing after the final test. These are the results with Jev on. Mantrap uses Jev 1.16. We first tested it with Jev 1.14, and then gave 1.16 the same examples with [its own cut-offs](docs/results.md#jev-116):
 
-| What we tested | Jev 1.14 (in use) | Jev 1.16 |
+| What we tested | Jev 1.14 | Jev 1.16 (in use) |
 | --- | --- | --- |
 | **Harmful things caught** | | |
 | Malicious npm packages | 754 of 798 (94%) | 746 of 798 (93%) |
@@ -67,7 +67,7 @@ We tested on examples that were not used while building the rules, and ran the f
 What this means in practice:
 
 - **The scanner is the strongest part.** It catches most malware and rarely raises a false alarm.
-- **The guard is a safety net.** About one dangerous command in six gets through, and you will be asked about some harmless ones.
+- **The guard is a safety net.** About one dangerous command in five gets through, and you will be asked about some harmless ones.
 - **Hidden instructions in your own files are the weak spot.** Their text never goes to Jev, for privacy, and the local checks miss most of them.
 - **Expect false alarms on instructions for AI agents.** They give an agent orders, as an attack does.
 

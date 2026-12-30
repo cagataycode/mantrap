@@ -7,7 +7,7 @@ Updated on 30 December 2026. The latest improvements are reviewed, tested and me
 1. Try the guard in a live Claude Code session. So far only its input and output were tested.
 2. Cut the false alarms on agent rule files from the web, such as CLAUDE.md. Jev flags about half of them.
 3. Let the command rules read script files that are already on disk.
-4. Ask fewer questions about broad deletes and other everyday commands (5.4% are flagged with Jev).
+4. Ask fewer questions about broad deletes and other everyday commands (5.6% are flagged with Jev).
 
 **Before tuning again, collect new test data.** The final examples have now been used once. If you adjust the rules to them, they no longer show how well the rules do on new cases.
 

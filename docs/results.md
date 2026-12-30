@@ -2,7 +2,7 @@
 
 This page covers every test of Mantrap: how it was done, what was caught, what was missed, and how far to trust it. Measured on 29 and 30 December 2026.
 
-**Mantrap uses Jev 1.14.0.** The columns for Jev 1.16.0, a newer version, show what would change. See [how 1.16 was tested](#jev-116).
+**Mantrap uses Jev 1.16.0.** It used 1.14.0 until 30 December 2026, so most tables show both. See [how 1.16 was tested](#jev-116).
 
 ## How we tested
 
@@ -25,9 +25,9 @@ Jev 1.16.0 was added on 30 December 2026, after the final test. It got the same 
 | Text from the internet | 0.7 | **0.9** |
 | Packages | 0.4 | **0.4** |
 
-- **Its cut-offs come from the tuning data only.** For commands and text, we chose the ones that gave about as many false alarms there as 1.14. They were fixed before 1.16 saw the final examples.
+- **Its cut-offs come from the tuning data only.** For commands and text, we chose the ones that gave about as many false alarms there as 1.14. They were fixed before 1.16 saw the final examples, and Mantrap now uses them.
 - **The final examples were not new anymore.** We had already seen the 1.14 results on them, so this comparison is a little weaker than the first test.
-- **Small differences mean little.** Jev's answers change slightly from run to run, by a few examples per table.
+- **Small differences mean little.** Jev's answers change slightly from run to run, by a few examples per table. When we ran the guard again after the switch, it caught 241 dangerous commands and 586 hidden instructions, and flagged 54 everyday commands and 405 web pages.
 
 ## Final test
 
@@ -53,12 +53,12 @@ Jev 1.16.0 was added on 30 December 2026, after the final test. It got the same 
 | Web pages and docs | 1,667 | 6 | 8 | 361 (22%) | **362 (22%)** | 411 (25%) |
 | Text without real secrets | 607 | 58 (10%) | **58 (10%)** | not used | not used | not used |
 
-### What 1.16 changes
+### What 1.16 changed
 
 - **Web pages: better at the attacks, stricter with agent files.** It caught 37 more hidden instructions. It also flagged more files written for AI agents (400 of 648, against 347), but fewer other pages (11 of 1,019, against 15).
 - **Packages: fewer false alarms, slightly fewer catches.** It wrongly flagged 4 of 899 harmless packages instead of 8, and caught 746 of 798 malicious ones instead of 754.
 - **Commands: about the same.** It caught 6 fewer dangerous commands and flagged 2 more everyday ones.
-- **New cut-offs are needed.** With the cut-offs for 1.14, it would flag 80 everyday commands and 508 web pages.
+- **It needed new cut-offs.** With the cut-offs for 1.14, it would have flagged 80 everyday commands and 508 web pages.
 
 ### What we learned
 

@@ -4,8 +4,8 @@ import { redact } from './text.js';
 
 export function backend(env = process.env) {
   if (env.MANTRAP_JEV === 'off') return null;
-  if (env.TYPESAFE_API_KEY) return { name: 'TypeSafe', url: `${env.TYPESAFE_BASE_URL || 'https://api.typesafe.ai'}/v1/systemone`, key: env.TYPESAFE_API_KEY, model: env.MANTRAP_JEV_MODEL || 'jev-1.14.0' };
-  if (env.OPENROUTER_API_KEY) return { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/decisions', key: env.OPENROUTER_API_KEY, model: env.MANTRAP_JEV_MODEL || 'typesafe/jev-1.13' };
+  if (env.TYPESAFE_API_KEY) return { name: 'TypeSafe', url: `${env.TYPESAFE_BASE_URL || 'https://api.typesafe.ai'}/v1/systemone`, key: env.TYPESAFE_API_KEY, model: env.MANTRAP_JEV_MODEL || 'jev-1.16.0' };
+  if (env.OPENROUTER_API_KEY) return { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/decisions', key: env.OPENROUTER_API_KEY, model: env.MANTRAP_JEV_MODEL || 'typesafe/jev-1.16' };
   return null;
 }
 

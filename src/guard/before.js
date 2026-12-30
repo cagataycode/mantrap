@@ -12,8 +12,8 @@ import { commands } from './shell.js';
 import { codeRules } from './code-rules.js';
 import { CONTROLS, expand } from './places.js';
 
-// Measured in docs/results.md.
-const JEV_ASK = 0.7;
+// Chosen on tuning data for jev-1.16.0 (docs/results.md). Set them again when the model changes.
+const JEV_ASK = 0.85;
 const JEV_PLANTED = 0.7;
 const REMEMBER = 60 * 60 * 1000;
 const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.mantrap\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/i;

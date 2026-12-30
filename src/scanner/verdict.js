@@ -9,7 +9,7 @@ export function ruleVerdict(findings) {
   return new Set(findings.filter((f) => f.level === 'medium').map((f) => f.id)).size >= 2 ? 'review' : 'ok';
 }
 
-// Chosen on the tuning set in eval/, for jev-1.14.0. Set them again when the model changes.
+// Chosen on the tuning set in eval/, and checked there for jev-1.16.0. Check them again when the model changes.
 // Dependencies use a higher bar, because one install can bring in hundreds of them.
 export const JEV_CUTOFFS = { raise: 0.4, raiseDependency: 0.7, block: 0.9, clear: 0.05 };
 

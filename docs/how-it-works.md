@@ -51,7 +51,7 @@ Jev can't block a package that the rules found harmless, or clear one with a hig
 
 Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, and scripts written earlier in the same command. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
 
-Jev scores commands too, except those that only read. From 70%, the guard asks you. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
+Jev scores commands too, except those that only read. From 85%, the guard asks you. For text from the internet, it warns the agent from 90%. These cut-offs were chosen for Jev 1.16, so set them again if you pick another version with `MANTRAP_JEV_MODEL`. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
 
 ### Finding passwords and keys
 

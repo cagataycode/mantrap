@@ -8,7 +8,7 @@ import { findPlanted } from './planted.js';
 import { redactAll, secretsIn } from './secrets.js';
 import { commands } from './shell.js';
 
-const JEV_FLAG = 0.7; // see before.js
+const JEV_FLAG = 0.9; // see before.js
 const COLORS = /\x1b\[[\d;:?]{0,40}[A-Za-z]/g; // they can stand between a password and its name
 const PRINTS = /^(?:cat|tac|bat|batcat|head|tail|less|more|nl|sed|awk|grep|egrep|rg|strings)$/;
 /** Does this command print files? A program later in a pipe prints what it is given. */
