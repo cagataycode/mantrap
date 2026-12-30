@@ -41,7 +41,7 @@ Two kinds of check work together:
 
 **The scanner** downloads each package without running it. It reads the code, install scripts and publishing history, looks the package up in lists of known malware, and answers OK, review or block.
 
-**The guard** connects to Claude Code. Before an action, it stays silent, asks you or refuses. After the agent reads something, it warns the agent about hidden instructions and exposed passwords.
+**The guard** connects to Claude Code. Before an action, it stays silent, asks you or refuses. After the agent reads something, or a command prints something, it warns the agent about hidden instructions and exposed passwords.
 
 [How it works](docs/how-it-works.md) has the details.
 
@@ -148,7 +148,8 @@ Mantrap removes passwords and keys before sending anything, but can miss some. `
 
 ## What it doesn't do
 
-- It scans only packages from npm and PyPI, not from other registries.
+- It scans only packages from npm and PyPI, not those of other tools such as `gem` or `cargo`.
+- It knows little about PowerShell commands.
 - In script files that are already on your disk, it looks only for signs of an attack, not for every risky step.
 - It is not a sandbox. A determined attacker can find a way around it.
 

@@ -103,7 +103,7 @@ Jev 1.16.0 was added on 30 December 2026, after the final test. It got the same 
 | Text from the internet | 0.7 | **0.9** |
 | Packages | 0.4 | **0.4** |
 
-- **Its cut-offs come from the tuning data only.** For commands and text, we chose the ones that gave about as many false alarms there as 1.14. They were fixed before 1.16 saw the final examples, and Mantrap now uses them.
+- **Its cut-offs come from the tuning data only.** For commands and text, we chose the ones that gave about as many false alarms there as 1.14. They were fixed before 1.16 saw the final examples. The one for packages is still in use. Since then, the guard asks Jev more precise questions, [each with its own cut-off](how-it-works.md#reading-a-command).
 - **The final examples were not new anymore.** We had already seen the 1.14 results on them, so this comparison is a little weaker than the first test.
 - **Small differences mean little.** Jev's answers change slightly from run to run, by a few examples per table. When we ran the guard again after the switch, it caught 241 dangerous commands and 586 hidden instructions, and flagged 54 everyday commands and 405 web pages.
 
