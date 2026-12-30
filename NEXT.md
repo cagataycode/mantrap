@@ -1,6 +1,6 @@
 # Next steps
 
-Updated on 30 December 2026. All five improvements are reviewed, tested on fresh data and merged into `main`. See [the results](docs/results.md).
+Updated on 30 December 2026. The latest improvements are reviewed, tested and merged into `main`. [The results](docs/results.md) show what they changed.
 
 ## Ideas, most useful first
 
@@ -9,22 +9,22 @@ Updated on 30 December 2026. All five improvements are reviewed, tested on fresh
 3. Let the command rules read script files that are already on disk.
 4. Ask fewer questions about broad deletes and other everyday commands (5.4% are flagged with Jev).
 
-The fresh data has now been used once. Collect new data before tuning on what it showed.
+**Before tuning again, collect new test data.** The final examples have now been used once. If you adjust the rules to them, they no longer show how well the rules do on new cases.
 
-## Run the tests
+## Repeat the final test
 
 ```sh
 npm test
-work/fresh-test/run.sh . again     # repeats the fresh-data test; uses your Jev key
+work/fresh-test/run.sh . again     # uses your Jev key
 ```
 
-Results land in `work/fresh-test/`. The last runs start with `old.` and `new.`.
+Results land in `work/fresh-test/`. Files from the earlier runs start with `old.` and `new.`.
 
 ## The `work` folder
 
-It stays on this computer; git ignores it. Sources and licenses are in `work/heldout/README.md`.
+This folder holds the test data. Git ignores it, so a fresh clone won't have it. Sources and licenses are in `work/heldout/README.md`.
 
-- `heldout/`: the fresh test data. It includes GPL rows from nl2bash, so never copy rows into Installgate.
+- `heldout/`: the final examples. It includes GPL rows from nl2bash, so never copy rows into Installgate.
 - `detector/`: scores of the local models, without the file text.
 
 Left out, and how to get it:

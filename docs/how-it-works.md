@@ -1,26 +1,33 @@
 # How it works
 
-## Code layout
+This page explains how Installgate decides, what leaves your computer, and what it can't do. For an introduction, start with the [README](../README.md).
 
-| Folder | Purpose |
-| --- | --- |
-| `bin/` | The command you run |
-| `src/cli/` | One file per command, plus the Claude Code hook |
-| `src/scanner/` | Downloads packages in memory, applies the rules, decides the verdict |
-| `src/guard/` | Checks an agent's actions before they run, and results after |
-| `src/shared/` | Jev client, text patterns, `.env` and local storage |
-| `test/` | Automated tests |
-| `eval/` | Accuracy measurements and their package lists |
+- [A scan](#a-scan)
+- [The agent guard](#the-agent-guard)
+- [Privacy](#privacy)
+- [Limits](#limits)
+- [Code layout](#code-layout)
 
 ## A scan
 
-1. npm lists the versions it would install, with install scripts turned off.
-2. Each package is downloaded, checked against its checksum and read in memory.
-3. Fixed rules look at the code, the install scripts and the publishing history. npm's malware list is checked too, and [OpenSSF's](https://github.com/ossf/malicious-packages) if you have downloaded it.
-4. Jev scores each package that has code or an install script.
-5. The verdict is OK, review or block.
+1. **List.** npm works out which versions it would install, with install scripts turned off.
+2. **Download.** Each package is checked against its checksum and read in memory. Nothing in it is run.
+3. **Fixed rules.** They look at the code, the install scripts and the publishing history, such as a first release by a new account.
+4. **Malware lists.** npm's list is always checked, and [OpenSSF's](https://github.com/ossf/malicious-packages) if you have downloaded it.
+5. **Jev.** It gives each package that has code or an install script a probability of being malicious.
+6. **Verdict.** OK, review or block.
 
-Jev can raise a verdict. It can clear one only when no strong rule matched.
+### How the verdict is reached
+
+Each finding has a level. One finding at the block level blocks the package. One high finding, or two different medium ones, ask for review. Then Jev's score is added:
+
+| Jev's score | Effect |
+| --- | --- |
+| 90% or more | Turns a review into a block |
+| 40% or more (70% for dependencies) | Asks for review |
+| 5% or less | Clears a review that rests only on medium findings |
+
+Jev can't block a package that the rules found harmless, or clear one with a high finding. Dependencies need a higher score, because one install can bring in hundreds of them.
 
 ### The two malware lists
 
@@ -40,11 +47,15 @@ Jev can raise a verdict. It can clear one only when no strong rule matched.
 | Reads `.env` or sign-in files, or prints stored secrets | Asks first |
 | Reads a page, file or tool result | Warns the agent about hidden instructions and secrets. After hidden instructions, it asks about network commands for an hour |
 
+### Reading a command
+
 Before the rules look at a command, `src/guard/shell.js` works out which programs it really starts. It reads quotes, variables, here-documents, `sudo`, `sh -c`, `xargs`, `find -exec`, base64 text, one-line Python or Node code, and scripts written earlier in the same command. The commands that must ask, be refused or stay silent are listed in `test/commands/`.
 
-The guard knows about 190 kinds of key and token, most of them from [Gitleaks](https://github.com/gitleaks/gitleaks) (see `THIRD_PARTY_NOTICES.md`). It also finds passwords by the name next to them, in code, `.env`, JSON, YAML, XML, Apple settings files and SQL `INSERT` rows. The package scanner uses only its own short list.
+Jev scores commands too, except those that only read. From 70%, the guard asks you. Jev alone never makes it refuse. If a check fails before an action, the guard asks you.
 
-In the guard, Jev can ask for your approval but can't refuse a call by itself. If the guard's check fails, it asks you.
+### Finding passwords and keys
+
+The guard knows about 190 kinds of key and token, most of them from [Gitleaks](https://github.com/gitleaks/gitleaks) (see `THIRD_PARTY_NOTICES.md`). It also finds passwords by the name next to them, in code, `.env`, JSON, YAML, XML, Apple settings files and SQL `INSERT` rows. The package scanner uses only its own short list.
 
 ### Hidden instructions in local files
 
@@ -77,3 +88,15 @@ Installgate reads only its own `.env`, never one from a project it checks.
 - **Package rules:** several read only files under 20,000 characters, so padding hides code from them. Jev still reads excerpts.
 - **Secrets:** `.pgpass` lines and passwords that start with `/` are not removed.
 - The Jev model is pinned in `src/shared/jev.js`. Measure again before changing it.
+
+## Code layout
+
+| Folder | Purpose |
+| --- | --- |
+| `bin/` | The command you run |
+| `src/cli/` | One file per command, plus the Claude Code hook |
+| `src/scanner/` | Downloads packages in memory, applies the rules, decides the verdict |
+| `src/guard/` | Checks an agent's actions before they run, and results after |
+| `src/shared/` | Jev client, text patterns, `.env` and local storage |
+| `test/` | Automated tests |
+| `eval/` | Scripts that measure accuracy, and lists of test packages |
