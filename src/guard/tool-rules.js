@@ -66,7 +66,7 @@ function docker(args, { warn }, cmd, prog) {
   if ((verb === 'volume' && /^(?:rm|remove|prune)$/.test(sub ?? '')) || (verb === 'system' && sub === 'prune' && has(args, /^--volumes$/)) || (compose && /^(?:down|rm)$/.test(verb ?? '') && has(args, /^(?:-\w*v\w*|--volumes)$/))) warn('destroy', 'deletes Docker volumes and the data in them');
   if (verb === 'swarm' && sub === 'leave' && has(args, /^(?:-f|--force)$/)) warn('destroy', 'takes this machine out of its cluster');
   if (/^(?:run|create)$/.test(verb ?? '') || (verb === 'container' && /^(?:run|create)$/.test(sub ?? ''))) {
-    const mounts = args.flatMap((a, n) => (/^(?:-v|--volume|--mount)$/.test(args[n - 1] ?? '') ? [a] : /^(?:--volume=|--mount=|-v.)/.test(a) ? [a.replace(/^(?:--volume=|--mount=|-v)/, '')] : []));
+    const mounts = args.flatMap((a, n) => (/^(?:-[itdP]*v|--volume|--mount)$/.test(args[n - 1] ?? '') ? [a] : /^(?:--volume=|--mount=|-v.)/.test(a) ? [a.replace(/^(?:--volume=|--mount=|-v)/, '')] : []));
     if (has(args, /^--privileged(?:=true)?$/) || has(args, /^--(?:pid|userns|ipc)=host$/) || args.some((a, n) => /^(?:--cap-add=)?(?:ALL|SYS_ADMIN|CAP_SYS_ADMIN)$/i.test(a) && /^--cap-add/.test(a.startsWith('--') ? a : args[n - 1] ?? '')) || mounts.some((m) => /^(?:\/|\/(?:etc|root|var\/run|proc|sys|boot)\/?):|docker\.sock|(?:source|src)=\/(?:,|$|etc|root)/.test(m))) warn('privilege', 'starts a container that can control this machine');
   }
 }

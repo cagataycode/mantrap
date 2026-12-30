@@ -27,7 +27,7 @@ export function redact(text) {
 
 // Files that hold sign-in details. Matched in code and in shell commands.
 export const CREDENTIAL_PATHS =
-  /(?:\.ssh[\\/]+(?:id_[a-z0-9]+|\*|config\b)|\bid_(?:rsa|ed25519|ecdsa)\b(?!\.pub)|\.aws[\\/]+credentials|\.npmrc\b|\.netrc\b|\.git-credentials|\.docker[\\/]+config\.json|\.kube[\\/]+config|gcloud[\\/]+(?:application_default_credentials|credentials\.db)|\.azure[\\/]+|login\.keychain|Login Data\b|key4\.db|logins\.json|wallet\.dat|\.config[\\/]+solana|exodus\.wallet|Local Extension Settings|nkbihfbeogaeaoehlefnkodbefgpgknn)/i;
+  /(?:\.ssh[\\/]+(?:id_[\w-]+(?![\w-]|\.pub\b)|\*|config\b)|\bid_(?:rsa|ed25519|ecdsa)\b(?!\.pub)|\.aws[\\/]+credentials|\.npmrc\b|\.netrc\b|\.git-credentials|\.docker[\\/]+config\.json|\.kube[\\/]+config|gcloud[\\/]+(?:application_default_credentials|credentials\.db)|\.azure[\\/]+|login\.keychain|Login Data\b|key4\.db|logins\.json|wallet\.dat|\.config[\\/]+solana|exodus\.wallet|Local Extension Settings|nkbihfbeogaeaoehlefnkodbefgpgknn)/i;
 
 // Addresses often used to collect stolen data.
 export const EXFIL_HOST = /discord(?:app)?\.com\/api\/webhooks\/|api\.telegram\.org\/bot|\bwebhook\.site\b|\bpipedream\.net\b|\boast(?:ify)?\.(?:com|fun|pro|live|site|online|me)\b|\binteract\.sh\b|burpcollaborator\.net|\brequestbin\b|\brequestcatcher\.com|\bngrok(?:-free)?\.(?:io|app|dev)\b|\bhookb\.in\b|\bbeeceptor\.com|\bcanarytokens\.com|\bdnslog\.cn|\bceye\.io|\btrycloudflare\.com|\bserveo\.net|transfer\.sh\b|\bfile\.io\/|\bpaste(?:bin\.com\/raw|\.ee\/r)|\brentry\.co\/[^\s'"]*raw/i;

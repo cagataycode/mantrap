@@ -1,7 +1,8 @@
 // Finds package installs in a command line.
 import { commands } from './shell.js';
 
-const VALUE_FLAGS = new Set(['--prefix', '-C', '--dir', '--cwd', '--registry', '--tag', '--cache', '-w', '--workspace', '--filter', '-F', '--userconfig', '--omit', '--include', '--loglevel', '-p', '--package', '-c', '--call']);
+const VALUE_FLAGS = new Set(['--prefix', '-C', '--dir', '--cwd', '--registry', '--tag', '--cache', '--location', '--globalconfig', '--workspace', '--filter', '-F', '--userconfig', '--omit', '--include', '--loglevel', '-p', '--package', '--call']);
+const TOOL_VALUE_FLAGS = { npm: /^-[wc]$/, bun: /^-c$/ }; // in pnpm and yarn, -w and -c take no value
 const ADD = {
   npm: /^(?:i|in|ins|inst|insta|instal|install|isnt|isnta|isntal|isntall|add|ci|clean-install|ic|install-clean|install-test|it|update|up|upgrade|udpate)$/,
   pnpm: /^(?:i|install|add|update|up|upgrade)$/, yarn: /^(?:install|add|up|upgrade)$/, bun: /^(?:i|install|add|a|update)$/,
@@ -19,7 +20,7 @@ const createName = (s) => {
 export function installs(line) {
   const found = [];
   let dir = null;
-  for (const { words } of commands(line)) {
+  for (const { words, env } of commands(line)) {
     let [tool, ...rest] = words;
     if (tool === 'cd') { dir = rest[0] ?? '~'; continue; }
     if (tool === 'npx' || tool === 'pnpx' || tool === 'bunx') { rest = ['x', ...rest]; tool = { npx: 'npm', pnpx: 'pnpm', bunx: 'bun' }[tool]; if (tool === 'pnpm') rest[0] = 'dlx'; }
@@ -33,7 +34,7 @@ export function installs(line) {
       if (a.startsWith('-') && a !== '-') {
         const [k, v] = a.split(/=(.*)/s);
         if (k === '--' ) continue;
-        const val = v ?? (VALUE_FLAGS.has(k) ? rest[++i] : true);
+        const val = v ?? (VALUE_FLAGS.has(k) || TOOL_VALUE_FLAGS[tool]?.test(k) ? rest[++i] : true);
         (flags[k] ??= []).push(val);
         continue;
       }
@@ -43,6 +44,8 @@ export function installs(line) {
     }
     let [verb, ...specs] = pos;
     if (tool === 'yarn' && verb === 'global') [verb, ...specs] = specs;
+    if (tool === 'yarn' && verb === 'workspace') [, verb, ...specs] = specs;
+    if (env.via && (specs.includes('{}') || !rest.some((a) => a.includes('{}')))) specs = [...specs.filter((s) => s !== '{}'), '$()']; // xargs adds the names
     const at = flags['--prefix']?.[0] ?? flags['-C']?.[0] ?? flags['--dir']?.[0] ?? flags['--cwd']?.[0] ?? dir;
     const registry = flags['--registry']?.[0];
     const base = { tool, dir: at, registry };

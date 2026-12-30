@@ -1,17 +1,21 @@
 // Finds the program that really runs: behind sudo, inside sh -c, after xargs, in find -exec, in a script written earlier in the line.
+import { savedTo } from './places.js';
 import { echoed } from './shell-text.js';
 
 // Programs that start the program named after them. `values` are the options that take a value, `skip` counts other words to pass over.
 const WRAPPERS = {
-  sudo: { values: /^-[ughpCTUDRr]$|^--(?:user|group|host|prompt|chdir|chroot)$/ }, doas: { values: /^-[uC]$/ },
-  env: { values: /^-[uC]$|^--(?:unset|chdir)$/ }, nice: { values: /^-n$/ }, ionice: { values: /^-[cnp]$/ }, timeout: { values: /^-[sk]$/, skip: 1 }, gtimeout: { values: /^-[sk]$/, skip: 1 },
+  sudo: { values: /^-[ughpCTUDRr]$|^--(?:user|group|host|prompt|chdir|chroot|close-from)$/ }, doas: { values: /^-[uC]$/ },
+  env: { values: /^-[uC]$|^--(?:unset|chdir)$/ }, nice: { values: /^-n$|^--adjustment$/ }, ionice: { values: /^-[cnp]$|^--(?:class|classdata)$/ }, timeout: { values: /^-[sk]$|^--(?:signal|kill-after)$/, skip: 1 },
   xargs: { values: /^-[InPLsdaE]$|^--(?:max-args|max-procs|max-lines|delimiter|arg-file|replace)$/ }, stdbuf: { values: /^-[ioe]$/ }, exec: { values: /^-a$/ },
+  pkexec: { values: /^--user$/ }, 'systemd-run': { values: /^-[puEMHC]$|^--(?:unit|property|setenv|uid|gid|slice|description|working-directory|machine|host)$/ }, 'cross-env': {}, dotenv: { values: /^-[ecv]$/ }, arch: {}, firejail: {}, 'cross-env-shell': {}, screen: { values: /^-(?:\w*S|[ceshptT])$/ },
   time: { values: /^-[fo]$/ }, flock: { values: /^-[wE]$/, skip: 1 }, taskset: { skip: 1 }, chrt: { skip: 1 }, chroot: { skip: 1 }, strace: { values: /^-[oeps]$/ }, caffeinate: { values: /^-[tw]$/ },
   command: {}, builtin: {}, nohup: {}, setsid: {}, corepack: {}, busybox: {}, toybox: {}, unbuffer: {}, unshare: {}, coproc: {}, parallel: { values: /^-[jnNI]$|^--jobs$/ },
   then: {}, do: {}, else: {}, elif: {}, if: {}, while: {}, until: {}, '!': {},
 };
 // Tools that run a program for a project or a container. The tool itself stays visible too.
+const RUN_VALUES = /^(?:-[itdP]*[vewuphmla]|--(?:volume|env|env-file|workdir|user|publish|name|network|entrypoint|mount|platform|cpus|memory|hostname|add-host|link|label|restart|gpus|pull|cap-add|cap-drop|security-opt|tmpfs|shm-size|ulimit|log-driver|log-opt|dns|device|network-alias|ip))$/;
 const RUNNERS = [
+  [/^(?:docker|podman|nerdctl)$/, /^run$/, RUN_VALUES, 1],
   [/^(?:docker|podman|nerdctl)$/, /^exec$/, /^(?:-[uew]|--(?:user|env|env-file|workdir))$/, 1], [/^docker-compose$/, /^exec$/, /^(?:-[uew]|--(?:user|env|workdir|index))$/, 1],
   [/^(?:uv|poetry|pipenv|rye|pdm|hatch)$/, /^run$/, /^--(?:with|python|group|extra|env-file)$/, 0], [/^bundle$/, /^exec$/, null, 0], [/^(?:pnpm|yarn|npm|mise)$/, /^(?:exec|x)$/, null, 0],
   [/^(?:doppler|op|dotenvx|infisical)$/, /^run$/, /^(?:--(?:project|config|env-file|env)|-[pcf])$/, 0],
@@ -22,6 +26,8 @@ const INLINE = { python: /^-\w*c$/, pypy: /^-c$/, node: /^(?:-\w*[ep]|--eval|--p
 const MAX_TEXT = 50_000;
 
 const base = (p) => p.split('/').pop();
+/** The program's name. GNU tools have a g in front on a Mac. */
+const program = (p) => base(p).replace(/^g(?=(?:rm|find|xargs|timeout|env|nice|sed|cat|head|tail|cp|mv|dd|tee|chmod|chown|shred|base64)$)/, '');
 const file = (p) => p.replace(/^\.\//, '');
 
 export function unwrap(stage, ctx, again) {
@@ -29,8 +35,9 @@ export function unwrap(stage, ctx, again) {
   const env = [];
   const prev = stage.at ? stage.pipe[stage.at - 1].run?.at(-1) : null;
   const given = stage.redirects.findLast((r) => r.text !== undefined || r.op === '<<<');
-  const input = given ? (given.op === '<<<' ? given.to : given.text) : prev?.text;
-  const as = (words, more) => ({ ...stage, words: [base(words[0]), ...words.slice(1)], path: words[0], env, input, cd: ctx.cd, ...more });
+  const from = stage.redirects.findLast((r) => r.op === '<' && ctx.files.has(file(r.to))), saved = from && ctx.files.get(file(from.to));
+  const input = given ? (given.op === '<<<' ? given.to : given.text) : saved?.url ? undefined : saved ?? prev?.text;
+  const as = (words, more) => ({ ...stage, words: [program(words[0]), ...words.slice(1)], path: words[0], env, input, cd: ctx.cd, ...more });
 
   let wrapped = null;
   for (let round = 0; ; round++) {
@@ -39,7 +46,7 @@ export function unwrap(stage, ctx, again) {
     while (/^\w+\+?=/.test(w[set] ?? '')) env.push(w[set++]);
     if (set) w = w.slice(set);
     if (!w.length) return env.length || stage.redirects.length ? [{ ...as([''], {}), words: wrapped === 'env' ? ['env'] : ['='], path: '=' }] : [];
-    const p = base(w[0]), rule = Object.hasOwn(WRAPPERS, p) ? WRAPPERS[p] : null;
+    const p = program(w[0]), rule = Object.hasOwn(WRAPPERS, p) ? WRAPPERS[p] : null;
     if (!rule || (p === 'command' && /^-[vV]/.test(w[1] ?? ''))) break;
     let k = 1, skip = rule.skip ?? 0;
     for (; k < w.length; k++) {
@@ -56,25 +63,27 @@ export function unwrap(stage, ctx, again) {
     if (p === 'xargs' || p === 'parallel') env.via = 'xargs';
   }
 
-  const [first, ...args] = w, prog = base(first), self = as(w);
+  const [first, ...args] = w, prog = program(first), self = as(w);
   const plus = (...texts) => [self, ...texts.filter((t) => typeof t === 'string' && t.trim() && t.length < 1e6).flatMap((t) => again(t))];
   const written = ctx.files.get(file(first));
   if (written !== undefined) return runs(self, written, first, again);
 
   if (SHELL.test(prog)) {
     const at = args.findIndex((x) => /^-\w*c$/.test(x));
-    if (at !== -1) { self.code = args[at + 1] ?? ''; return plus(self.code); }
+    if (at !== -1) { self.main = self.code = args.slice(at + 1).find((x) => !/^[-+]/.test(x)) ?? ''; return plus(self.code); }
     const script = args.find((x) => !/^[-+]|^\/dev\/stdin$/.test(x));
+    self.main = script ?? input;
     if (script && ctx.files.has(file(script))) return runs(self, ctx.files.get(file(script)), script, again);
-    if (!script || args.includes('-s')) { self.stdin = true; return plus(input); }
+    if (!script || args.includes('-s')) { self.stdin = true; if (saved?.url) self.downloaded = from.to; return plus(input); }
     return [self];
   }
   if (INTERPRETER.test(prog)) {
     const flag = INLINE[prog.replace(/[\d.]+$|js$/, '')];
     const at = args.findIndex((x) => flag.test(x));
     const script = args.find((x) => !x.startsWith('-'));
+    self.main = at !== -1 ? args[at + 1] : script ?? input;
     if (at !== -1) self.code = args.slice(at + 1).join('\n');
-    else if (!args.length || args[0] === '-') { self.stdin = true; self.code = input; }
+    else if (!args.length || args[0] === '-') { self.stdin = true; self.code = input; if (saved?.url) self.downloaded = from.to; }
     else if (script && ctx.files.has(file(script))) { const t = ctx.files.get(file(script)); if (t.url) self.downloaded = script; else self.code = t; }
     return plus(...started(self.code ?? ''), ...(/^(?:perl|ruby|php)/.test(prog) ? [...(self.code ?? '').matchAll(/`([^`]{1,500})`/g)].map((m) => m[1]) : []));
   }
@@ -87,9 +96,14 @@ export function unwrap(stage, ctx, again) {
     case 'su': case 'runuser': case 'script': { const at = args.findIndex((a) => /^(?:-\w*c|--command)$/.test(a)); return at === -1 ? [self] : plus(args[at + 1]); }
     case 'watch': return plus(args.slice(args.findIndex((a, n) => !a.startsWith('-') && !/^(?:-n|--interval)$/.test(args[n - 1] ?? ''))).join(' '));
     case 'ssh': return [self, ...fed(overSsh(args, again), input, again)];
+    case 'tmux': return plus(...inTmux(args));
+    case 'rimraf': case 'del-cli': return [as(['rm', '-rf', ...args])];
+    case 'mv': case 'cp': { const [a, to] = args.filter((x) => !x.startsWith('-')); if (to && ctx.files.has(file(a))) for (const t of [to, `${to.replace(/\/$/, '')}/${base(a)}`]) ctx.files.set(file(t), ctx.files.get(file(a))); return [self]; }
     case 'find': case 'fd': case 'fdfind': return [self, ...foundBy(prog, args, self, again)];
     case 'echo': case 'printf': self.text = echoed(w).slice(0, MAX_TEXT); keep(self, ctx); return [self];
-    case 'cat': case 'tee': if (!args.some((a) => !a.startsWith('-')) || prog === 'tee') self.text = input; keep(self, ctx); return [self];
+    case 'cat': case 'tee': if (!args.some((a) => !a.startsWith('-')) || prog === 'tee') self.text = input;
+      else { const t = ctx.files.get(file(args.find((a) => !a.startsWith('-')))); if (t?.url) self.fetched = true; else self.text = t; }
+      keep(self, ctx); return [self];
     case 'base64': case 'rev': case 'xxd': self.text = decoded(prog, args, input); keep(self, ctx); return [self];
     case 'curl': case 'wget': downloads(prog, args, self, ctx); return [self];
     case 'awk': case 'gawk': case 'mawk': return plus(...started(args.join('\n')));
@@ -97,19 +111,27 @@ export function unwrap(stage, ctx, again) {
     case 'kubectl': case 'oc': { const at = args.indexOf('--'); return at !== -1 && args.includes('exec') ? [self, ...inside(fed(again(quote(args.slice(at + 1))), input, again))] : [self]; }
   }
   const extra = args.flatMap((a, n) => startedByOption(prog, a, args[n + 1] ?? ''));
+  if (prog === 'git') extra.push(...startedByGit(args));
   for (const e of env) if (/^(?:GIT_SSH_COMMAND|GIT_PAGER|PAGER|GIT_EDITOR|EDITOR|PROMPT_COMMAND)=/.test(e)) extra.push(e.slice(e.indexOf('=') + 1));
   if (extra.length) return plus(...extra);
   if (args[0] === 'compose' && args[1] === 'exec' && prog === 'docker') return [self, ...inside(fed(innerOf(RUNNERS[1], args.slice(1), again), input, again))];
-  if (/^(?:npx|bunx|pnpx)$/.test(prog)) return [self, ...again(quote(args.slice(Math.max(0, args.findIndex((a) => !a.startsWith('-'))))))];
+  const npx = /^(?:npx|bunx|pnpx)$/.test(prog), call = npx || (prog === 'npm' && /^(?:exec|x)$/.test(args[0])) ? args.findIndex((a) => /^(?:-c|--call)(?:=|$)/.test(a)) : -1;
+  if (call !== -1) return plus(args[call].includes('=') ? args[call].slice(args[call].indexOf('=') + 1) : args[call + 1]);
+  if (npx) return [self, ...innerOf([null, null, /^(?:-p|--package|-w|--workspace)$/, 0], ['x', ...args], again)];
   const runner = RUNNERS.find(([tool, verb]) => tool.test(prog) && verb.test(args[0] ?? ''));
-  if (runner) { const r = fed(innerOf(runner, args, again), input, again); return [self, ...(runner[3] ? inside(r) : r)]; }
+  if (runner) { const r = fed(innerOf(runner, args, again), input, again); return [self, ...(runner[3] ? inside(r, mounts(args)) : r)]; }
   return [self];
 }
 
 /** Turns words back into a line that reads the same. */
 const quote = (words) => words.map((x) => `'${x.replaceAll("'", `'\\''`)}'`).join(' ');
 /** Marks commands that run in a container, where paths are not this machine's. */
-const inside = (cmds) => cmds.map((c) => ({ ...c, elsewhere: true }));
+const inside = (cmds, shared = []) => cmds.map((c) => {
+  const words = c.words.map((w) => { const m = shared.find(([, to]) => w === to || w.startsWith(`${to}/`)); return m ? m[0] + w.slice(m[1].length) : w; });
+  return words.some((w, n) => w !== c.words[n]) ? { ...c, words } : { ...c, elsewhere: true };
+});
+/** Folders of this machine that a container can change: [here, there]. */
+const mounts = (args) => args.flatMap((a, n) => (/^(?:-\w*v|--volume)$/.test(args[n - 1] ?? '') ? [a] : /^--volume=/.test(a) ? [a.slice(9)] : [])).map((m) => /^([^:]+):(\/[^:]*[^:/])/.exec(m)?.slice(1)).filter(Boolean);
 
 /** Passes standard input on to a program inside, such as `ssh host bash <<EOF`. */
 function fed(cmds, input, again) {
@@ -145,9 +167,9 @@ function keep(cmd, ctx) {
 
 function downloads(prog, args, cmd, ctx) {
   const urls = args.filter((a) => /^https?:/.test(a));
-  const at = args.findIndex((a) => (prog === 'curl' ? /^(?:-\w*o|--output)$/ : /^(?:-\w*O|--output-document)$/).test(a));
-  const names = [at === -1 ? null : args[at + 1], cmd.redirects.find((r) => r.op.startsWith('>'))?.to];
-  if (prog === 'wget' ? at === -1 : args.some((a) => /^(?:-[a-zA-Z]*O|--remote-name)/.test(a))) names.push(...urls.map((u) => base(u.replace(/[?#].*/, ''))));
+  const to = savedTo(prog, args);
+  const names = [to, cmd.redirects.find((r) => r.op.startsWith('>'))?.to];
+  if (prog === 'wget' ? to === undefined : args.some((a) => /^(?:-[a-zA-Z]*O|--remote-name)/.test(a))) names.push(...urls.map((u) => base(u.replace(/[?#].*/, ''))));
   for (const n of names) if (n && n !== '-') ctx.files.set(file(n), { url: true });
 }
 
@@ -172,11 +194,19 @@ function foundBy(prog, args, self, again) {
   const paths = [];
   if (prog === 'find') for (const a of args) { if (/^-[HLP]$/.test(a)) continue; if (/^[-(!]/.test(a)) break; paths.push(a); }
   const tests = at === -1 ? args : args.slice(0, at);
-  self.search = { paths: paths.length ? paths : ['.'], filtered: prog !== 'find' || tests.some((a) => /^-[a-z]/i.test(a) && !/^-(?:type|print0?|delete|(?:min|max)?depth|xdev|mount|follow|[HLP]|warn|nowarn|ls)$/.test(a)) };
+  let anyName = true;
+  if (prog !== 'find') {
+    const [pattern = '.', ...where] = tests.filter((a, n) => !a.startsWith('-') && !/^(?:-[tedEcjSo]|--(?:type|extension|max-depth|exclude|size|owner|changed-\w+))$/.test(tests[n - 1] ?? ''));
+    anyName = /^\.?\*?$/.test(pattern);
+    paths.push(...where);
+  }
+  self.search = { paths: paths.length ? paths : ['.'], filtered: !anyName || tests.some((a) => /^-[a-z]/i.test(a) && !/^-(?:type|print0?|delete|(?:min|max)?depth|xdev|mount|follow|[HLP]|warn|nowarn|ls)$/.test(a)) };
   if (args.includes('-delete')) return [{ ...self, words: ['rm', '-r', '{}'], path: 'rm', found: self.search }];
   if (at === -1) return [];
   const end = args.findIndex((a, n) => n > at && (a === ';' || a === '+'));
-  return again(quote(args.slice(at + 1, end === -1 ? undefined : end))).map((c) => ({ ...c, found: self.search }));
+  const run = args.slice(at + 1, end === -1 ? undefined : end);
+  if (prog !== 'find' && !run.some((a) => a.includes('{'))) run.push('{}'); // fd adds the name at the end
+  return again(quote(run)).map((c) => ({ ...c, found: self.search }));
 }
 
 /** Commands started from code: os.system("..."), execSync("..."), subprocess.run(["rm", "-rf", "/"]). */
@@ -196,6 +226,21 @@ function started(code) {
 function close(code, mark, from) {
   for (let k = from; k < code.length; k++) { if (code[k] === '\\') k++; else if (code[k] === mark) return k; }
   return code.length;
+}
+
+/** Commands that tmux types or starts in a window. */
+function inTmux(args) {
+  const verb = args.findIndex((a) => /^(?:new(?:-session|-window|w)?|split(?:-window|w)|respawn-(?:pane|window)|send(?:-keys)?|run(?:-shell)?|pipe-pane)$/.test(a));
+  if (verb === -1) return [];
+  const rest = args.slice(verb + 1), k = rest.findIndex((a, n) => !a.startsWith('-') && !/^-\w*[censtxyFlpN]$/.test(rest[n - 1] ?? ''));
+  return k === -1 ? [] : [rest.slice(k).filter((a) => !/^(?:Enter|C-[a-z])$/.test(a)).join(' ')];
+}
+
+/** git submodule foreach, git bisect run and git rebase --exec. */
+function startedByGit(args) {
+  const at = args.findIndex((a, n) => (a === 'foreach' && args[n - 1] === 'submodule') || (a === 'run' && args[n - 1] === 'bisect'));
+  if (at !== -1) return [args.slice(at + 1).filter((a) => a !== '--recursive' && a !== '--quiet').join(' ')];
+  return args.includes('rebase') ? args.flatMap((a, n) => (/^(?:-x|--exec)$/.test(a) ? [args[n + 1]] : a.startsWith('--exec=') ? [a.slice(7)] : [])) : [];
 }
 
 /** Options that name a program to start. */

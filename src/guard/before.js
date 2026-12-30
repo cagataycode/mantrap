@@ -1,4 +1,5 @@
 // Checks a tool call before it runs.
+import { resolve } from 'node:path';
 import { runScan } from '../scanner/run.js';
 import { ACTION_QUESTIONS, ask, backend } from '../shared/jev.js';
 import { record, session } from '../shared/store.js';
@@ -9,13 +10,13 @@ import { installs } from './installs.js';
 import { redactAll, SECRET_FILE, secretsIn } from './secrets.js';
 import { commands } from './shell.js';
 import { codeRules } from './code-rules.js';
-import { CONTROLS } from './places.js';
+import { CONTROLS, expand } from './places.js';
 
 // Measured in docs/results.md.
 const JEV_ASK = 0.7;
 const JEV_PLANTED = 0.7;
 const REMEMBER = 60 * 60 * 1000;
-const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.installgate\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/;
+const PROTECTED = /(?:^|\/)(?:\.claude\/settings[^/]*\.json|\.installgate\/.*|\.git\/hooks\/.*|\.ssh\/.*|\.npmrc|\.netrc|\.(?:zsh|bash)(?:rc|_profile|env)|\.profile|LaunchAgents\/.*)$/i;
 
 // Programs that only read, unless they write to a file. They are not sent to Jev.
 const READ_ONLY = /^(?:\/(?:usr\/)?bin\/)?(?:ls|pwd|cat|head|tail|grep|rg|find|wc|echo|which|date|tree|stat|file|sort|uniq|cut|diff|jq|true|test|cd|=)$/;
@@ -42,7 +43,7 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
       for (const m of r.reasons) findings.push({ level: r.level === 'block' ? 'block' : 'high', id: 'install', message: m });
     }
     const started = commands(line), progs = started.map((c) => c.words[0]);
-    const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || /\bgit\b[^\n;|&]*\b(?:push|remote\s+(?:add|set-url))\b/.test(line) || installs(line).length > 0;
+    const reaches = progs.some((p) => NET.test(p) || p === 'scp' || p === 'rsync') || started.some(({ words: [p, ...w] }) => p === 'git' && w[0] !== 'stash' && w.some((a, n) => a === 'push' || (a === 'remote' && /^(?:add|set-url)$/.test(w[n + 1])))) || installs(line).length > 0;
     if (recent.length && reaches) warn('after-untrusted', `the agent recently read text that tries to give it orders (from ${visible(recent.at(-1).source)}), and this command reaches the network`);
     if (on && started.some((c) => !onlyReads(c)) && !findings.some((f) => f.level === 'block')) {
       const p = await jev({ tool, command: shorten(redactAll(line)), untrusted_content: recent.map((u) => (u.outside ? u.excerpt : 'A local file held text that may be trying to direct the agent.')) }, ACTION_QUESTIONS);
@@ -52,7 +53,7 @@ export async function before(input, { scan = runScan, jev = ask, on = Boolean(ba
       if (recent.length && p?.planted >= JEV_PLANTED) warn('jev-planted', `Jev thinks this follows an instruction planted in something the agent read (${Math.round(p.planted * 100)}%)`);
     }
   } else if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
-    const path = String(args.file_path ?? args.notebook_path ?? '');
+    const path = resolve(cwd, expand(String(args.file_path ?? args.notebook_path ?? '')));
     const text = [args.content, args.new_string, args.new_source, ...(args.edits ?? []).map((e) => e.new_string)].filter(Boolean).join('\n');
     if (PROTECTED.test(path) || CONTROLS.test(path)) warn('protected-file', `changes ${visible(path)}, which controls sign-in, start-up or this guard`);
     if (tool === 'NotebookEdit') codeRules({ words: ['python'], code: text }, { deny: warn, warn, wipes: () => false });

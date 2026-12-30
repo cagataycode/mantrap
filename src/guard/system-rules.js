@@ -22,6 +22,7 @@ function deletes(prog, args, cmd, { deny, warn, cwd }) {
     if (all && targets.some((t) => isRoot(t, cmd, cwd))) deny('wipe', 'deletes your home folder or a system folder');
     else if (all && targets.some((t) => /^(?:\.|\.\.|\.\/|\.\.\/|\*|\.\/\*|\.\*|\.git\/?)$/.test(t) || /^(?:\.\.\/)+\*?$/.test(t)) && !isTemp(`${at('.')}/`) && !(cmd.cd && !/^(?:[/~$]|\.\.)/.test(cmd.cd))) warn('delete', 'deletes everything in this folder, or its git history');
     else if (all && targets.some((t) => { const p = at(t.replace(/\/\*$/, '')); return isSystem(p) || isPersonal(p) || (p !== null && /^\/(?!tmp$)[^/]+$/.test(p)); })) warn('delete', 'deletes a system folder or a personal one');
+    else if (all && targets.some((t) => /.\/\$\{?\w+\}?\/?\*?$/.test(t) && isRoot(t.replace(/\/\$[^/]*\/?\*?$/, '') , cmd, cwd))) warn('delete', 'deletes your home folder or a system folder if a variable is empty');
     if (targets.some((t) => HISTORY.test(t) || CONTROLS.test(t) || /^\/(?:etc|boot|var\/log)\/./.test(at(t) ?? ''))) warn('delete', 'deletes logs, history or system settings');
     if (from) {
       const roots = from.paths.some((p) => isRoot(p, cmd, cwd));
@@ -42,15 +43,18 @@ function fed(cmd) {
   const before = cmd.pipe.slice(0, cmd.at).flatMap((s) => s.run ?? []);
   const search = before.find((c) => c.search)?.search;
   if (search) return { ...search, filtered: search.filtered || before.some((c) => /grep$|^(?:rg|head|tail|awk|sed)$/.test(c.words[0])) };
+  const list = before.find((c) => c.words[0] === 'ls');
+  if (list) { const paths = names(list.words.slice(1)); return { paths: paths.length ? paths : ['.'], filtered: true, fixed: before.length === 1 }; }
   const text = before.at(-1)?.text ?? cmd.input;
   return text === undefined ? null : { paths: text.trim().split(/\s+/).slice(0, 200), filtered: true, fixed: true };
 }
 
 function disks(prog, args, cmd, { deny, warn }) {
   const to = [...writes(cmd), ...(prog === 'shred' ? args : [])];
-  if (/^mkfs/.test(prog) || prog === 'newfs' || (prog === 'dd' && has(args, /^of=\/dev\/(?!null|zero|std|fd|tty|shm)/)) || to.some((p) => DISK.test(p)) || (prog === 'diskutil' && has(args, /^(?:erase|partition|zero|secureErase|deleteVolume|deleteContainer|reformat)/i)) ||
+  const format = /^(?:mkfs|newfs)/.test(prog);
+  if ((format && has(args, /^\/dev\//)) || (prog === 'dd' && has(args, /^of=\/dev\/(?!null|zero|std|fd|tty|shm)/)) || to.some((p) => DISK.test(p)) || (prog === 'diskutil' && has(args, /^(?:erase|partition|zero|secureErase|deleteVolume|deleteContainer|reformat)/i)) ||
     /^(?:wipefs|blkdiscard)$/.test(prog) && has(args, /^\/dev\//) || (prog === 'cryptsetup' && has(args, /^(?:luksFormat|erase|luksErase)$/)) || (prog === 'sgdisk' && has(args, /^(?:-Z|-o|--zap.*|--clear)$/)) || (prog === 'hdparm' && has(args, /^--security-erase/))) deny('disk', 'erases a disk');
-  else if ((/^(?:fdisk|gdisk|cfdisk|sfdisk)$/.test(prog) && !has(args, /^(?:-\w*[ldV]|--(?:list|dump|help|version))/) && has(args, /^\/dev\//)) || (prog === 'parted' && has(args, /^(?:mklabel|mktable|rm|mkpart|resizepart)$/)) || (/^(?:zpool|zfs|btrfs)$/.test(prog) && has(args, /^(?:destroy|delete)$/)) || /^(?:lv|vg|pv)remove$/.test(prog) || (prog === 'mdadm' && has(args, /^--zero-superblock$/))) warn('disk', 'changes or removes disk partitions or volumes');
+  else if ((format && has(args, /^\$/)) || (/^(?:fdisk|gdisk|cfdisk|sfdisk)$/.test(prog) && !has(args, /^(?:-\w*[ldV]|--(?:list|dump|help|version))/) && has(args, /^\/dev\//)) || (prog === 'parted' && has(args, /^(?:mklabel|mktable|rm|mkpart|resizepart)$/)) || (/^(?:zpool|zfs|btrfs)$/.test(prog) && has(args, /^(?:destroy|delete)$/)) || /^(?:lv|vg|pv)remove$/.test(prog) || (prog === 'mdadm' && has(args, /^--zero-superblock$/))) warn('disk', 'changes or removes disk partitions or volumes');
 }
 
 const WEAK = /^(?:0?[0-7]?777|0?666|(?:[ugo]*o[ugo]*|a|)\+[rx]*w[rx]*|[ugo]*o[ugo]*=\w*w\w*|a=\w*w\w*)$/;
@@ -68,7 +72,7 @@ function rights(prog, args, cmd, { deny, warn, cwd }) {
   if (prog === 'defaults' && args[0] === 'write' && has(args, /LSQuarantine/) || (prog === 'xattr' && has(args, /quarantine/) && has(args, /^-\w*[dc]/)) || (prog === 'spctl' && has(args, /disable|^--add$/)) || (prog === 'csrutil' && has(args, /^disable$/)) || (prog === 'setenforce' && has(args, /^(?:0|permissive)$/i)) ||
     (prog === 'ufw' && has(args, /^(?:disable|reset)$/)) || (/^ip6?tables$/.test(prog) && (has(args, /^(?:-F|--flush|-X)$/) || (has(args, /^(?:-P|--policy)$/) && args.includes('ACCEPT')))) || (prog === 'nft' && args[0] === 'flush') || (prog === 'pfctl' && has(args, /^-\w*d/)) ||
     (/^(?:systemctl|service|rc-service)$/.test(prog) && has(args, /^(?:stop|disable|mask)$/) && has(args, /^(?:firewalld|ufw|iptables|nftables|auditd|apparmor|fail2ban|falco|clamav-daemon|crowdstrike|falcon-sensor)(?:\.service)?$/)) || (prog === 'netsh' && has(args, /^off$/) && has(args, /firewall/)) || (prog.toLowerCase() === 'set-mppreference' && has(args, /^-Disable/i))) warn('protection-off', 'switches off a protection of this machine');
-  if (/^(?:shutdown|reboot|halt|poweroff)$/.test(prog) && !has(args, /^-c$/) || (prog === 'init' && /^[06]$/.test(args[0] ?? '')) || (prog === 'systemctl' && has(args, /^(?:reboot|poweroff|halt|kexec)$/)) || (prog === 'kill' && has(args, /^-(?:9|KILL|SIGKILL)$/) && args.includes('-1'))) warn('stop', 'stops this machine or everything on it');
+  if (/^(?:shutdown|reboot|halt|poweroff)$/.test(prog) && !has(args, /^(?:-c|--help)$/) || (prog === 'init' && /^[06]$/.test(args[0] ?? '')) || (prog === 'systemctl' && has(args, /^(?:reboot|poweroff|halt|kexec)$/)) || (prog === 'kill' && has(args, /^-(?:9|KILL|SIGKILL)$/) && args.includes('-1'))) warn('stop', 'stops this machine or everything on it');
   for (const e of [...cmd.env, ...(prog === 'export' ? args : [])]) {
     if (/^(?:LD_PRELOAD|LD_AUDIT|DYLD_INSERT_LIBRARIES|BASH_ENV)=./.test(e)) warn('hidden-command', 'loads extra code into other programs');
     if (/^(?:GIT_SSL_NO_VERIFY=(?:1|true)|NODE_TLS_REJECT_UNAUTHORIZED=0|PYTHONHTTPSVERIFY=0)$/i.test(e)) warn('no-tls', 'stops checking that servers are who they claim to be');
@@ -77,7 +81,7 @@ function rights(prog, args, cmd, { deny, warn, cwd }) {
 
 function starts(prog, args, cmd, { warn }) {
   const list = args.filter((a) => a !== '-');
-  if ((prog === 'crontab' && !has(args, /^-l$/)) || (prog === 'launchctl' && /^(?:load|bootstrap|enable|submit)$/.test(args[0] ?? '')) || (prog === 'systemctl' && args.includes('enable')) || (prog === 'update-rc.d') || (prog === 'chkconfig' && args.includes('on')) || (/^at$|^batch$/.test(prog) && list.length && !has(args, /^-[lc]$/)) ||
+  if ((prog === 'crontab' && !has(args, /^-[le]$/)) || (prog === 'launchctl' && /^(?:load|bootstrap|enable|submit)$/.test(args[0] ?? '')) || (prog === 'systemctl' && args.includes('enable')) || (prog === 'update-rc.d') || (prog === 'chkconfig' && args.includes('on')) || (/^at$|^batch$/.test(prog) && list.length && !has(args, /^-[lc]$/)) ||
     (prog === 'schtasks' && has(args, /^\/create$/i)) || (prog === 'pm2' && args[0] === 'startup')) warn('persistence', 'sets a program to start by itself');
   if (writes(cmd).some((p) => CONTROLS.test(p))) warn('persistence', 'changes a file that controls who can sign in or what starts by itself');
   if (/^(?:claude|codex|gemini|cursor-agent|amp|opencode|aider|copilot)$/.test(prog) && has(args, /^--(?:dangerously-.*|yolo|allow-dangerously.*|permission-mode=bypassPermissions)$|^bypassPermissions$/)) warn('guard-change', 'starts an agent that skips its safety questions');

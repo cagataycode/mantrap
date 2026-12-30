@@ -14,13 +14,16 @@ let last = {}; // the same line is read several times in one check
  * pipe (its pipeline, first stage first), at (its place there), cd (folder changes before it) and input (known text on its standard input).
  */
 export function commands(line) {
-  if (line !== last.line) last = { line, found: read(String(line), { vars: new Map(), files: new Map(), cd: '', left: MAX_EXPANDED, toRead: MAX_READ }, 0) };
+  if (line !== last.line) last = { line, found: read(String(line), { vars: new Map(), outputs: new Map(), files: new Map(), cd: '', left: MAX_EXPANDED, toRead: MAX_READ }, 0) };
   return last.found;
 }
 
 function read(line, ctx, depth) {
   ctx.toRead -= line.length;
-  if (depth > MAX_DEPTH || ctx.toRead < 0) return ctx.toRead < 0 || line.trim() ? [{ words: ['too-deep'], path: 'too-deep', sep: '', redirects: [], env: [], subs: [], pipe: [], at: 0, cd: ctx.cd }] : [];
+  let open = false; // a quote or bracket that never closes hides what follows it
+  const closing = (...a) => ended(a[0], closes(...a)), until = (...a) => ended(a[0], find(...a));
+  const ended = (text, e) => { if (e >= text.length) open = true; return e; };
+  if (depth > MAX_DEPTH || ctx.toRead < 0) return ctx.toRead < 0 || line.trim() ? [special('too-deep', ctx)] : [];
   const again = (text) => read(text, ctx, depth + 1);
   const stages = [];
   let i = 0, word = null, target = null, heredocs = [], notFound = 0, nested = 0;
@@ -35,7 +38,7 @@ function read(line, ctx, depth) {
   };
   const endCmd = (sep) => {
     endWord(); target = null;
-    if (cmd.words.length || cmd.redirects.length || cmd.inner.length) { cmd.sep = sep; remember(cmd.words, ctx); stages.push(cmd); }
+    if (cmd.words.length || cmd.redirects.length || cmd.inner.length) { cmd.sep = sep; remember(cmd, ctx); stages.push(cmd); }
     cmd = fresh();
   };
   const sub = (body) => {
@@ -71,6 +74,8 @@ function read(line, ctx, depth) {
     return [/[@*]/.test(m[0]) ? '' : known(m[0]) ?? `$${m[0]}`, at + 1 + m[0].length];
   }
   function known(name) {
+    const made = ctx.outputs.get(name);
+    if (made && cmd.subs.length < 1000) cmd.subs.push(...made); // $X after X=$(...) reads like the $(...) itself
     const v = name === 'IFS' ? ' ' : ctx.vars.get(name);
     if (v === undefined || v.length > ctx.left) return undefined;
     ctx.left -= v.length;
@@ -96,7 +101,7 @@ function read(line, ctx, depth) {
     for (const h of heredocs) {
       let at = i, end = -1;
       while (at < line.length && notFound < 50) {
-        const e = until(line, '\n', at), text = line.slice(at, e);
+        const e = find(line, '\n', at), text = line.slice(at, e);
         if ((h.tabs ? text.replace(/^\t+/, '') : text).replace(/\r$/, '') === h.end) { end = at; at = e + 1; break; }
         at = e + 1;
       }
@@ -115,12 +120,12 @@ function read(line, ctx, depth) {
     if (c === "'") { const e = until(line, "'", i + 1); word = (word ?? '') + line.slice(i + 1, e); i = e + 1; continue; }
     if (c === '"') { const e = closing(line, i + 1, null, '"'); word = (word ?? '') + quoted(line.slice(i + 1, e)); i = e + 1; continue; }
     if (c === '$') {
-      if (line[i + 1] === "'") { const [t, to] = unescapeAnsi(line, i + 2); word = (word ?? '') + t; i = to; continue; }
+      if (line[i + 1] === "'") { const [t, to] = unescapeAnsi(line, i + 2); if (to > line.length) open = true; word = (word ?? '') + t; i = to; continue; }
       if (line[i + 1] === '"') { i++; continue; }
       const [t, to] = dollar(line, i); add(t, true); i = to; continue;
     }
     if (c === '`') { const e = until(line, '`', i + 1); add(sub(line.slice(i + 1, e)), true); i = e + 1; continue; }
-    if (c === '#' && word === null) { i = until(line, '\n', i); continue; }
+    if (c === '#' && word === null) { i = find(line, '\n', i); continue; }
     if (/[ \t\r]/.test(c)) { endWord(); i++; continue; }
     if (c === '<' || c === '>' || (c === '&' && line[i + 1] === '>')) {
       if (c !== '&' && line[i + 1] === '(') { const e = closing(line, i + 2); sub(line.slice(i + 2, e)); word = (word ?? '') + `${c}()`; i = e + 1; continue; }
@@ -128,12 +133,12 @@ function read(line, ctx, depth) {
       const op = /^(?:&>>?|<<<|<<-?|<>|<&|>>|>&|>\||[<>])/.exec(line.slice(i, i + 3))[0];
       i += op.length;
       if (/^<<-?$/.test(op)) {
-        const m = /^[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([\w.!-]+))/.exec(line.slice(i, i + 200));
+        const m = HEREDOC.exec(`<<${line.slice(i, i + 200)}`);
         if (m) {
           const redirect = { op: '<<', to: '', text: '' };
           cmd.redirects.push(redirect);
-          heredocs.push({ end: m[1] ?? m[2] ?? m[4], literal: !m[4] || m[3] !== '', tabs: op === '<<-', redirect, cmd });
-          i += m[0].length;
+          heredocs.push({ end: m[2] ?? m[3] ?? m[5], literal: !m[5] || m[4] !== '', tabs: op === '<<-', redirect, cmd });
+          i += m[0].length - 2;
         }
         continue;
       }
@@ -159,7 +164,7 @@ function read(line, ctx, depth) {
   }
   endCmd('');
 
-  const out = [];
+  const out = open && !depth ? [special('unclosed', ctx)] : [];
   let pipe = [];
   for (const s of stages) {
     Object.assign(s, { pipe, at: pipe.length });
@@ -172,15 +177,21 @@ function read(line, ctx, depth) {
   return out;
 }
 
+/** Stands for text that could not be read. */
+const special = (name, ctx) => ({ words: [name], path: name, sep: '', redirects: [], env: [], subs: [], pipe: [], at: 0, cd: ctx.cd });
+
 /** Keeps X=value and `for X in a b`, so that $X can be read later. */
-function remember(words, ctx) {
+function remember({ words, subs }, ctx) {
   if (words[0] === 'for' && words[2] === 'in') { ctx.vars.set(words[1], words.slice(3).join(' ')); return; }
   const list = /^(?:export|local|readonly|declare|typeset)$/.test(words[0] ?? '') ? words.slice(1) : words;
   if (!list.every((w) => /^(?:\w+=|-)/.test(w))) return;
+  const made = [...new Set(subs)].slice(0, 50);
   for (const w of list) {
     const at = w.indexOf('=');
     if (at < 1) continue;
-    if (/\$\(\)/.test(w)) ctx.vars.delete(w.slice(0, at)); else ctx.vars.set(w.slice(0, at), w.slice(at + 1));
+    const name = w.slice(0, at);
+    ctx.vars.set(name, w.slice(at + 1));
+    if (/\$\(\)/.test(w)) ctx.outputs.set(name, made); else ctx.outputs.delete(name);
   }
 }
 
@@ -190,20 +201,42 @@ function printed(inner) {
   return last && !last.redirects.length && last.text !== undefined ? last.text.replace(/\n+$/, '') : undefined;
 }
 
-const until = (text, mark, from) => { const e = text.indexOf(mark, from); return e === -1 ? text.length : e; };
+const find = (text, mark, from) => { const e = text.indexOf(mark, from); return e === -1 ? text.length : e; };
 
-/** Where the bracket or quote opened before `from` closes. Skips quotes and escapes. */
-function closing(text, from, open = '(', close = ')', depth = 0) {
+/** Where the bracket or quote opened before `from` closes. Skips quotes, escapes, comments and here-documents. */
+function closes(text, from, open = '(', close = ')', depth = 0) {
   if (depth > 40) return text.length;
-  let n = 1, k = from;
+  const inner = (at, a, b) => closes(text, at, a, b, depth + 1);
+  let n = 1, k = from, heredocs = [], missing = 0;
   for (; k < text.length; k++) {
     const c = text[k];
     if (c === '\\') k++;
     else if (c === close && --n === 0) return k;
     else if (c === open) n++;
-    else if (close === '"') { if (c === '$' && text[k + 1] === '(') k = closing(text, k + 2, '(', ')', depth + 1); else if (c === '`') k = until(text, '`', k + 1); }
-    else if (c === "'" ) k = until(text, "'", k + 1);
-    else if (c === '"') k = closing(text, k + 1, null, '"', depth + 1);
+    else if (c === '`') k = find(text, '`', k + 1);
+    else if (close === '"') { if (c === '$' && text[k + 1] === '(') k = inner(k + 2, '(', ')'); else if (c === '$' && text[k + 1] === '{') k = inner(k + 2, '{', '}'); }
+    else if (c === "'") k = text[k - 1] === '$' ? unescapeAnsi(text, k + 1)[1] - 1 : find(text, "'", k + 1);
+    else if (c === '"') k = inner(k + 1, null, '"');
+    else if (close !== ')') continue;
+    else if (c === '#' && /[\s;(]/.test(text[k - 1])) k = find(text, '\n', k) - 1;
+    else if (c === '<' && text[k + 1] === '<') {
+      const m = HEREDOC.exec(text.slice(k, k + 200));
+      if (m) { heredocs.push(m[2] ?? m[3] ?? m[5]); k += m[0].length - 1; } else k += 2;
+    } else if (c === '\n' && heredocs.length) {
+      for (const end of heredocs.slice(0, 20)) {
+        const to = missing < 5 ? afterBody(text, k + 1, end) : -1;
+        if (to === -1) missing++; else k = to - 1; // one without an end marker is read as commands
+      }
+      heredocs = [];
+    }
   }
   return text.length;
+}
+const HEREDOC = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([\w.!-]+))/;
+
+/** Where the line after a here-document starts, or -1 when its end marker is missing. */
+function afterBody(text, from, end) {
+  const mark = new RegExp(`^\\t*${end.replace(/[^\w]/g, '\\$&')}\\r?(?:\\n|$)`, 'gm');
+  mark.lastIndex = from;
+  return mark.exec(text) ? mark.lastIndex : -1;
 }
