@@ -2,7 +2,7 @@
 
 Checks npm packages before they are installed, and checks what a coding agent reads and runs. Fixed rules look for known tricks, and [Jev](https://typesafe.ai) scores how likely each package is to be malicious. Scanned packages are never run.
 
-**Findings:** with both, it caught 88% to 97% of real malware packages in our tests and wrongly flagged 1% to 3% of others. The agent guard caught nearly all hidden instructions in web and tool results, and 71% of a mixed set of risky actions. See [the results](docs/results.md), including what it missed.
+**Findings:** on fresh test data, it caught 91% to 96% of malicious packages and wrongly flagged about 1% of others. The agent guard caught 83% of dangerous commands and 87% of hidden instructions in web pages, and asked about 5% of everyday commands. See [the results](docs/results.md), including what it missed.
 
 ## Set up
 
@@ -10,6 +10,12 @@ You need Node 20.12 or newer. There is nothing to install. To use Jev, put your 
 
 ```
 TYPESAFE_API_KEY=your-key
+```
+
+To check OpenSSF's malware list as well as npm's, download it once (about 50 MB). Scans then keep it up to date:
+
+```sh
+node bin/installgate.js update
 ```
 
 ## Scan
@@ -32,7 +38,8 @@ node ~/projects/installgate/bin/installgate.js unhook    # turn off
 
 ## Other commands
 
-- `status` shows whether Jev is on.
+- `local-model install` adds an optional model that looks for hidden instructions in local files, on your computer.
+- `status` shows whether Jev is on, and when OpenSSF's list was last checked.
 - `report` prints every finding so far. They are stored in `~/.installgate/findings.jsonl`.
 
 ## Read more

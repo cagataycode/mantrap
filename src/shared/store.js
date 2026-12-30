@@ -28,5 +28,9 @@ export function readFindings() {
   catch { return []; }
 }
 const safe = (id) => String(id ?? 'none').replace(/[^\w-]/g, '').slice(0, 80) || 'none';
-export const session = (id) => readJson('sessions', `${safe(id)}.json`) ?? { untrusted: [] };
+/** A damaged file counts as empty, and damaged entries are dropped. */
+export function session(id) {
+  const list = readJson('sessions', `${safe(id)}.json`)?.untrusted;
+  return { untrusted: Array.isArray(list) ? list.filter((u) => typeof u?.excerpt === 'string' && typeof u.time === 'number') : [] };
+}
 export const saveSession = (id, s) => writeJson(s, 'sessions', `${safe(id)}.json`);

@@ -2,15 +2,18 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { advisories, fetchPackage, fromLock, packument, parseSpec, resolveTree } from './registry.js';
+import { advisories, fetchPackage, fromLock, packument, parseSpec, REGISTRY, resolveTree } from './registry.js';
+import { lookUp, match } from './openssf.js';
+import { applies } from './versions.js';
 import { inspectPackage } from './package-rules.js';
-import { inspectHistory } from './history-rules.js';
+import { easePreinstall, inspectHistory } from './history-rules.js';
 import { jevState, viewFor } from './jev-view.js';
 import { ruleVerdict, withJev, worst } from './verdict.js';
 import { ask, backend, jevError, PACKAGE_QUESTIONS } from '../shared/jev.js';
 import { readJson, writeJson, record } from '../shared/store.js';
+import { visible } from '../shared/text.js';
 
-const RULES = 6; // raise when the rules change, so old cached results are not reused
+const RULES = 8; // raise when the rules change, so old cached results are not reused
 
 async function contents(pkg) {
   const key = createHash('sha256').update(`${RULES}|${pkg.name}|${pkg.version}|${pkg.integrity}`).digest('hex');
@@ -34,22 +37,21 @@ async function jevScore(pkg, { own, ...view }) {
   return p.malicious;
 }
 
-/** Does an advisory range cover this version? When the range is too unusual to read, assume that it does. */
-export function applies(range, version) {
-  const num = (v) => v.split('-')[0].split('.').map(Number);
-  const cmp = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0); return a === b ? 0 : a.includes('-') - b.includes('-') ? (a.includes('-') ? -1 : 1) : a < b ? -1 : 1; };
-  if (typeof range !== 'string') return true;
-  return range.split('||').some((part) => {
-    const tests = [...part.replace(/([<>=]+)\s+/g, '$1').trim().matchAll(/\S+/g)].map(([t]) => /^(<=|>=|<|>|=)?v?(\d[\w.-]*)$/.exec(t));
-    if (tests.some((t) => !t)) return true;
-    return tests.every(([, op = '=', v]) => { const c = cmp(version, v); return { '<': c < 0, '<=': c <= 0, '>': c > 0, '>=': c >= 0, '=': c === 0 }[op]; });
-  });
-}
+// npm marks malware with CWE-506. Titles are only a fallback: "via a malicious certificate" describes an ordinary bug.
+const isMalware = (a) => a.cwe?.includes('CWE-506') || /^(?:embedded )?(?:malware|malicious (?:code|packages?|versions?)) in\b|\b(?:is|contains) malware\b/i.test(a.title);
 
-async function scanOne(pkg, { known, jev, alone }) {
+async function scanOne(pkg, { known, openssf, jev, alone }) {
   const out = { name: pkg.name, version: pkg.version, direct: Boolean(pkg.direct), verdict: 'ok', findings: [] };
-  const bad = known?.[pkg.name]?.filter((a) => (alone || applies(a.vulnerable_versions, pkg.version)) && (a.cwe?.includes('CWE-506') || /\bmalware\b|\bmalicious\b/i.test(a.title))) ?? [];
+  const listed = known && Object.hasOwn(known, pkg.name) ? known[pkg.name] : [];
+  const bad = listed.filter((a) => (alone || applies(a.vulnerable_versions, pkg.version)) && isMalware(a));
   if (bad.length) out.findings.push({ level: 'block', id: 'known-malware', message: `listed as malware: ${bad[0].title}`, url: bad[0].url });
+  // A hit on OpenSSF's list alone only asks: it has wrongly listed releases of puppeteer and astro.
+  // It covers the public registry, so a private package with the same name is not a match.
+  else if (!pkg.resolved || pkg.resolved.startsWith(`${REGISTRY}/`)) {
+    const hit = match(openssf?.get(pkg.name), pkg.version);
+    if (hit) out.findings.push({ level: 'high', id: 'openssf-malware', message: `on OpenSSF's malware list but not on npm's. That list is sometimes wrong, so read https://osv.dev/vulnerability/${hit.id}`, url: `https://osv.dev/vulnerability/${hit.id}` });
+  }
+  if (pkg.claims) out.findings.push({ level: 'high', id: 'lock-mismatch', message: `the lock file calls this ${visible(pkg.claims)}, but its download address does not match that` });
   let view;
   try {
     const c = await contents(pkg);
@@ -61,6 +63,7 @@ async function scanOne(pkg, { known, jev, alone }) {
     try {
       const doc = await packument(pkg.name);
       out.findings.push(...inspectHistory(pkg, doc));
+      easePreinstall(out.findings, pkg, doc);
       // A near-copy of a popular name is worth a question when the package has little history of its own.
       const twin = out.findings.find((f) => f.id === 'lookalike');
       if (twin && pkg.direct && Object.keys(doc.versions).length <= 15) twin.level = 'high';
@@ -79,18 +82,20 @@ export async function scanPackages(pkgs, { jev = Boolean(backend()), limit = 150
   const report = { verdict: 'ok', packages: [], problems: [], jev };
   if (pkgs.length > limit) report.problems.push(`only the first ${limit} of ${pkgs.length} packages were scanned`);
   const todo = pkgs.slice(0, limit);
-  let known;
-  try { known = await advisories(todo); } catch { report.problems.push("npm's malware list could not be reached"); }
+  const [known, openssf] = await Promise.all([advisories(todo).catch(() => null), lookUp(todo)]);
+  if (!known) report.problems.push("npm's malware list could not be reached");
+  if (openssf.problem) report.problems.push(openssf.problem);
   const count = {};
   for (const p of todo) count[p.name] = (count[p.name] ?? 0) + 1;
   const queue = [...todo];
   await Promise.all(Array.from({ length: 12 }, async () => {
-    while (queue.length) { const p = queue.shift(); report.packages.push(await scanOne(p, { known, jev, alone: count[p.name] === 1 })); }
+    while (queue.length) { const p = queue.shift(); report.packages.push(await scanOne(p, { known, openssf: openssf.hits, jev, alone: count[p.name] === 1 })); }
   }));
   for (const p of report.packages) report.verdict = worst(report.verdict, p.verdict);
   if (report.problems.length) report.verdict = worst(report.verdict, 'review');
   const silent = report.packages.filter((p) => p.jev === null).length;
-  if (silent) report.note = `Jev did not answer for ${silent} packages (${jevError.last}), so those were checked with fixed rules only.`;
+  const notes = [openssf.note, silent && `Jev did not answer for ${silent} packages (${jevError.last}), so those were checked with fixed rules only.`].filter(Boolean);
+  if (notes.length) report.note = notes.join(' ');
   record(report.packages.flatMap((p) => p.findings.map((f) => ({ source, package: `${p.name}@${p.version}`, verdict: p.verdict, ...f }))));
   return report;
 }
@@ -100,7 +105,7 @@ export async function scanSpecs(specs, opts) {
   const dependencies = {}, problems = [];
   for (const s of specs) {
     const p = parseSpec(s);
-    if (p.kind === 'registry') dependencies[p.name] = p.range;
+    if (p.kind === 'registry') dependencies[p.alias ?? p.name] = p.alias ? `npm:${p.name}@${p.range}` : p.range;
     else if (p.kind === 'remote') problems.push(`${s} comes from outside the npm registry, so it was not scanned`);
   }
   const pkgs = Object.keys(dependencies).length ? await resolveTree({ dependencies }) : [];

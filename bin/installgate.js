@@ -3,8 +3,11 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hookRun } from '../src/cli/hook-run.js';
 import { setHook } from '../src/cli/hook-settings.js';
+import { localModel } from '../src/cli/local-model.js';
 import { report } from '../src/cli/report.js';
 import { scan } from '../src/cli/scan.js';
+import { update } from '../src/cli/update.js';
+import { listStatus } from '../src/scanner/openssf.js';
 import { loadEnv } from '../src/shared/env.js';
 import { backend } from '../src/shared/jev.js';
 
@@ -18,8 +21,10 @@ const HELP = `installgate checks npm packages before they are installed, and wha
       --all                       list every finding, including minor ones
   installgate hook [--user]       turn on the guard for Claude Code in this project (or everywhere)
   installgate unhook [--user]     turn it off
+  installgate local-model         an optional model that checks local files on this machine (install, remove, status)
   installgate report              every finding so far, as Markdown
-  installgate status              show whether Jev is on
+  installgate update              download OpenSSF's malware list (about 50 MB, needed once)
+  installgate status              show whether Jev is on, and the age of that list
 
 Nothing in a scanned package is ever run.`;
 
@@ -27,14 +32,17 @@ const [cmd, ...rest] = process.argv.slice(2);
 const self = fileURLToPath(import.meta.url);
 const options = { self, flags: new Set(rest.filter((a) => a.startsWith('--'))), names: rest.filter((a) => !a.startsWith('--')) };
 
-const status = () => { const b = backend(); console.log(b ? `Jev is on, through ${b.name} (${b.model}).` : `Jev is off. Put TYPESAFE_API_KEY=your-key in the .env file in ${resolve(dirname(self), '..')} to turn it on. Fixed rules still run.`); return 0; };
+const status = () => { const b = backend(); console.log(b ? `Jev is on, through ${b.name} (${b.model}).` : `Jev is off. Put TYPESAFE_API_KEY=your-key in the .env file in ${resolve(dirname(self), '..')} to turn it on. Fixed rules still run.`); console.log(listStatus()); return 0; };
 
-const run = {
+const help = [cmd, ...rest].some((a) => a === '--help' || a === '-h') || cmd === 'help';
+const run = !help && {
   scan: () => scan(options),
   hook: () => setHook(true, options),
   unhook: () => setHook(false, options),
   'hook-run': hookRun,
+  'local-model': () => localModel(options),
   report,
+  update,
   status,
 }[cmd];
-process.exitCode = run ? await run() : (console.log(HELP), cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);
+process.exitCode = run ? await run() : (console.log(HELP), cmd && !help ? 1 : 0);

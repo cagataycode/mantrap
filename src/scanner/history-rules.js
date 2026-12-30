@@ -22,3 +22,11 @@ export function inspectHistory({ version }, doc, now = Date.now()) {
   if (cur._npmUser?.name && !known.has(cur._npmUser.name) && hours < 24 * 30) add('medium', 'new-publisher', `first release by the account "${visible(cur._npmUser.name)}"`);
   return out;
 }
+
+/** A preinstall script that has been there, word for word, for three months is how that package works, not a new attack. */
+export function easePreinstall(findings, { version }, doc, now = Date.now()) {
+  const found = findings.find((f) => f.id === 'preinstall-script');
+  const script = doc.versions[version]?.scripts?.preinstall;
+  if (!found || !script) return;
+  if (Object.entries(doc.versions).some(([v, d]) => v !== version && d.scripts?.preinstall === script && now - Date.parse(doc.time?.[v]) > 90 * 864e5)) found.level = 'info';
+}
