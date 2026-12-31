@@ -1,6 +1,6 @@
 # How it works
 
-This page explains how Mantrap decides, what leaves your computer, and what it can't do. For an introduction, start with the [README](../README.md).
+This page explains how Mantrap decides, what leaves your computer, and what it can't do. For an introduction, start with the [README](../README.md). For a list of every rule, see [The rules](rules.md).
 
 - [A scan](#a-scan)
 - [The agent guard](#the-agent-guard)
