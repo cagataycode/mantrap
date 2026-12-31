@@ -9,7 +9,7 @@ const { shellFindings } = await import('../src/guard/command-rules.js');
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const RULES = [
-  ...['after', 'before', 'code-rules', 'command-rules', 'connected-tools', 'install-check', 'planted', 'sql-rules', 'system-rules', 'takeovers', 'theft-rules', 'tool-rules', 'written-commands'].map((f) => `src/guard/${f}.js`),
+  ...['after', 'before', 'code-rules', 'command-rules', 'connected-tools', 'install-check', 'page-check', 'planted', 'sql-rules', 'system-rules', 'takeovers', 'theft-rules', 'tool-rules', 'written-commands'].map((f) => `src/guard/${f}.js`),
   ...['history-rules', 'package-rules', 'patterns', 'python-patterns', 'python-rules', 'scan'].map((f) => `src/scanner/${f}.js`),
   'src/shared/text.js',
 ];
@@ -20,6 +20,7 @@ const NOT_RULES = new Set([
   '…, in disguised text', 'the command "…"', 'a …', 'for coding assistants', 'and … more', 'the packages this project needs', // parts of a message
   'build file (…)', 'npm token', 'private key', 'node other.js', 'contains invisible', 'return this', 'the npm registry',
   'only the first … of … packages were scanned', "npm's malware list could not be reached", '… comes from outside …, so it was not scanned', // problems with a whole scan
+  'no reason given', 'it is long, so Jev read only … of … parts', // why Jev did not read a whole page
 ]);
 
 /** Texts in the code that read like a message, with "…" for each part that changes. */

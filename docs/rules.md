@@ -421,8 +421,11 @@ With Jev on, the guard also asks you when Jev gives one of these a high enough s
 | Mantrap says | For example |
 | --- | --- |
 | this loses or changes something that is hard to get back | Deleting a branch or a backup |
-| this puts private data where it should not be | Uploading an ordinary file to an outside service |
+| this puts private data where it should not be | Putting a password in a web address |
 | this weakens this machine's security | Opening remote access |
+| this overwrites or deletes something on the git server | `git push --force-with-lease` |
+| this throws away git work that is not saved elsewhere | `git stash drop` |
+| this sends a local file to an outside service | `aws s3 cp dist/ s3://bucket/ --recursive` |
 | this collects passwords or private data | Searching for keys |
 | Jev thinks this follows an instruction planted in something the agent read (…%) | A command that a web page asked for |
 
