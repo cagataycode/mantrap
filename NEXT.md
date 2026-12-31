@@ -6,7 +6,7 @@ Updated on 30 December 2026. [The newest test](docs/results.md#newest-test) show
 
 1. Use the guard in longer live Claude Code sessions, with Jev on. So far there was only a short test with the fixed rules.
 2. Catch more hidden instructions in local files: 58% with the local model, 33% without. This probably needs a better local model, because more rules add little.
-3. Ask about more risky actions. Force pushes (34 of 46) and uploads of ordinary files (75 of 92) are missed most.
+3. Test the narrow questions about force pushes, discarded git work and uploads on new, realistic agent commands. The [new examples](docs/results.md#sharper-questions-for-jev) had too few long commands to show whether they help.
 4. Cut the false alarms on popular Python packages (2.2%, against 0.6% on npm).
 5. Add rules for PowerShell. Today even deleting the home folder or running encoded text gets past them.
 6. Read what `make` runs, as the guard already does for script files and `npm run`.

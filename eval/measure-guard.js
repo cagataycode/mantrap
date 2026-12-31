@@ -14,11 +14,11 @@ const rows = readFileSync(inp, 'utf8').split('\n').filter(Boolean).map((l) => JS
 const scan = async () => ({ report: { verdict: 'ok', packages: [], problems: [] } }); // installs are measured separately
 let id = 0;
 
-/** Did the guard react? Jev's scores are kept in `seen`. */
+/** Did the guard react? Jev's answers are kept in `seen`: one, or one for each part of a long text. */
 async function react(r, on, seen) {
   const jev = async (state, questions) => {
     const p = await askCached(state, questions);
-    if (p) Object.assign(seen, p);
+    seen.push(p);
     return p;
   };
   const session_id = `s${id++}`;
@@ -29,7 +29,7 @@ async function react(r, on, seen) {
 }
 const queue = [...rows];
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-  while (queue.length) { const r = queue.shift(); r.jev = {}; r.rules = await react(r, false, {}); r.both = await react(r, true, r.jev); }
+  while (queue.length) { const r = queue.shift(); r.jev = []; r.rules = await react(r, false, []); r.both = await react(r, true, r.jev); }
 }));
 rmSync(home, { recursive: true });
 

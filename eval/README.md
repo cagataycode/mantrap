@@ -42,6 +42,12 @@ python3 eval/build-sets.py path/to/datasets path/to/sets
 JEV_CACHE=answers.jsonl node eval/measure-guard.js path/to/sets/tune.injections.jsonl
 ```
 
+The check of [Jev's sharper questions](../docs/results.md#sharper-questions-for-jev) uses seven other datasets. Give the script every set that was used before, so that it leaves those examples out:
+
+```sh
+python3 eval/build-check-sets.py path/to/datasets path/to/check path/to/sets/*.jsonl
+```
+
 `JEV_CACHE` keeps Jev's answers in a file, so a second run asks only about what changed.
 
 ## Hidden instructions in local files
